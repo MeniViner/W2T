@@ -1,7 +1,13 @@
-# W2T for Android
+# W2T · Android
 
-[Download QA builds from Releases](https://github.com/MeniViner/W2T/releases)
+[הורדת הגרסה החתומה לאנדרואיד](https://github.com/MeniViner/W2T/releases/latest) · [Latest release](https://github.com/MeniViner/W2T/releases/latest)
 
-This public repository distributes installation packages only. Release tags identify distribution records. Each release lists the original build commit and checksum.
+**W2T** מאפשרת לייבא שיחות שיוצאו מוואטסאפ, לחפש הודעות ולשמור קובצי מדיה לפי תאריכי ההודעות. הקבצים והפתקים נשארים במכשיר. אפשר לשמור גיבוי מוצפן של השיחות והקבצים המצורפים ולשחזר אותו בעזרת הסיסמה שבחרתם.
 
-W2T is a modified distribution based on [TeleDrive by Mahmud0808 and contributors](https://github.com/Mahmud0808/TeleDrive/tree/e3b41171a21b193bdd3a62cd6b9a1d33edaf0217), licensed under [Apache 2.0](LICENSE). Changes include independent QA identity, offline startup, a sample drive and a local WhatsApp archive based on ChatStamp.
+גרסה 0.0.4 פועלת מקומית. אין חיבור לטלגרם. השיחות זמינות מאנדרואיד 11. גרסת הבדיקות הישנה מותקנת בנפרד והמידע שלה אינו עובר אוטומטית.
+
+W2T is an offline personal drive and WhatsApp export reader. Android 8+ supports local files and notes. Android 11+ is required for chats. Date verification depends on the format and destination. Gallery sorting may vary. Portable encrypted backups cover retained chats and attachments only. Keep the passphrase separately.
+
+This repository distributes Android packages. Tags identify distribution records. Each release lists the source revision and package checksum.
+
+W2T is a modified distribution based on [TeleDrive by Mahmud0808 and contributors](https://github.com/Mahmud0808/TeleDrive/tree/e3b41171a21b193bdd3a62cd6b9a1d33edaf0217), licensed under [Apache 2.0](LICENSE). Changes include W2T branding, offline startup, local storage, Hebrew UI, and ChatStamp-based conversation import and export. The bundled Heebo typeface is licensed under the SIL Open Font License 1.1. Its license is included in the APK.
