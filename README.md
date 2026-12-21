@@ -17,3 +17,5 @@ W2T is a modified distribution based on [TeleDrive by Mahmud0808 and contributor
 This repository is the public development home of W2T. The source on main includes work on WhatsApp import, media timestamps and Telegram transcript archives beyond the latest published Android release. Use Releases for signed downloads.
 
 W2T builds on [TeleDrive](https://github.com/Mahmud0808/TeleDrive) by Mahmud0808 and contributors. The project retains the [Apache 2.0 license](LICENSE). Keep credentials, signing material and real conversation exports outside version control. Use synthetic data for tests.
+
+See the [product specification](docs/w2t/W2T-PRODUCT-SPEC.md), [delivery roadmap](docs/w2t/ROADMAP.md) and [contributor instructions](AGENTS.md).
