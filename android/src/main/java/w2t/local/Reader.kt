@@ -110,6 +110,51 @@ internal fun AttachmentTile(file: File, modifier: Modifier, select: (() -> Unit)
     }
 }
 
+
+// Pure reader decisions, kept separate from composition so regression tests can
+// cover sort orders, filters and selection without a rendered check.
+
+/** Position within [visible] of the latest message, or -1 when empty. */
+internal fun latestVisiblePosition(visible: List<Int>, messages: List<ChatMessage>): Int {
+    var best = -1
+    var bestTime = Long.MIN_VALUE
+    var bestRow = -1
+    visible.forEachIndexed { pos, row ->
+        val time = messages.getOrNull(row)?.epochMillis ?: Long.MIN_VALUE
+        if (time > bestTime || (time == bestTime && row > bestRow)) {
+            best = pos; bestTime = time; bestRow = row
+        }
+    }
+    return best
+}
+
+/** True when the latest row is more than one item outside the rendered window. */
+internal fun shouldShowReturnToLatest(latestPosition: Int, firstVisible: Int, lastVisible: Int): Boolean =
+    latestPosition >= 0 && firstVisible >= 0 &&
+        (latestPosition < firstVisible - 1 || latestPosition > lastVisible + 1)
+
+/**
+ * Select-all-visible toggle. Clearing visible rows must never drop selections
+ * hidden by the current filter, and an empty visible list changes nothing.
+ */
+internal fun toggleVisibleSelection(selected: Set<Int>, visible: List<Int>): Set<Int> =
+    if (visible.isNotEmpty() && visible.all { it in selected }) selected - visible.toSet()
+    else selected + visible
+
+internal enum class MediaTap { TOGGLE_SELECTION, OPEN }
+
+/** While any selection is active, media taps toggle membership instead of opening. */
+internal fun mediaTap(selecting: Boolean): MediaTap =
+    if (selecting) MediaTap.TOGGLE_SELECTION else MediaTap.OPEN
+
+/**
+ * One share item per selected message row, in row order. A repeated attachment
+ * keeps one item per occurrence; deduplication for the size limit happens at
+ * the call site and must not collapse occurrences here.
+ */
+internal fun shareOccurrences(selected: Set<Int>, linked: Map<Int, Int>): List<ShareItem> =
+    selected.sorted().mapNotNull { row -> linked[row]?.let { ShareItem(it, row) } }
+
 @Composable
 private fun MissingAttachment(reason: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -146,7 +191,8 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
     val locale = LocalConfiguration.current.locales[0]
     val dates = remember(locale, s.zone) { ReaderDates(ZoneId.of(s.zone), locale) }
     val messagesState = rememberLazyListState()
-    var positioned by rememberSaveable { mutableStateOf(false) }
+    var positioned by rememberSaveable(s.conversationId) { mutableStateOf(false) }
+    var appliedFilter by remember(s.conversationId) { mutableStateOf<ChatFilter?>(null) }
 
     fun open(index: Int, row: Int? = null) {
         val file = s.media[index]
@@ -177,10 +223,25 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
     val visible = result.orEmpty()
 
     LaunchedEffect(result, media) {
-        if (positioned && !media && visible.isNotEmpty() && filter != ChatFilter()) messagesState.scrollToItem(0)
-        if (visible.isNotEmpty() && !media && !positioned) {
-            messagesState.scrollToItem(if (filter == ChatFilter()) visible.lastIndex else 0)
-            positioned = true
+        if (visible.isEmpty() || media) return@LaunchedEffect
+        val latest = latestVisiblePosition(visible, s.messages)
+        when {
+            // First layout for this conversation, including after process
+            // recreation with a restored list state: land on the latest row
+            // in whatever order the current sort produced.
+            !positioned -> {
+                if (latest >= 0) messagesState.scrollToItem(latest)
+                positioned = true
+                appliedFilter = filter
+            }
+            // A sort change re-targets latest; other filter changes show the
+            // first matching row. Recomposition alone never moves the reader,
+            // so a restored reading position survives.
+            filter != appliedFilter -> {
+                val sortChanged = appliedFilter?.sort != filter.sort
+                appliedFilter = filter
+                messagesState.scrollToItem(if (sortChanged && latest >= 0) latest else 0)
+            }
         }
     }
 
@@ -255,14 +316,16 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
     }
 
     // Track scroll position for "return to latest" FAB - reactive observation
-    val showReturnToLatest = remember {
+    // Keyed on the current visible rows: an unkeyed remember would capture the
+    // first composition's list and go stale after filtering or re-sorting.
+    val showReturnToLatest = remember(visible, s.messages) {
         derivedStateOf {
             val info = messagesState.layoutInfo.visibleItemsInfo
-            if (info.isEmpty() || visible.isEmpty()) false
-            else {
-                val lastVisible = info.maxByOrNull { it.index }
-                lastVisible?.let { it.index < visible.lastIndex - 1 } ?: false
-            }
+            if (info.isEmpty()) false else shouldShowReturnToLatest(
+                latestVisiblePosition(visible, s.messages),
+                info.minOf { it.index },
+                info.maxOf { it.index }
+            )
         }
     }
 
@@ -459,7 +522,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
                             // Media content
                             if (file != null) {
                                 if (!file.isFile) {
-                                    TextButton(onClick = { open(index, i) }) {
+                                    TextButton(onClick = { if (mediaTap(selected.isNotEmpty()) == MediaTap.TOGGLE_SELECTION) toggle() else open(index, i) }) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Icon(Icons.Rounded.CloudDownload, null, Modifier.size(20.dp))
                                             Text(
@@ -482,6 +545,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
                                         onError = { playing = null },
                                         onOpen = { open(index, i) },
                                         selected = checked,
+                                        selecting = selected.isNotEmpty(),
                                         visualKinds = visualKinds,
                                         toggleSelection = toggle,
                                         isPreview = preview == index
@@ -515,7 +579,10 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
         ReturnToLatestFab(
             visible = showReturnToLatest.value && selected.isEmpty() && !media,
             onClick = {
-                scope.launch { messagesState.animateScrollToItem(visible.lastIndex) }
+                scope.launch {
+                    val latest = latestVisiblePosition(visible, s.messages)
+                    if (latest >= 0) messagesState.animateScrollToItem(latest)
+                }
             }
         )
     } // closes else block
@@ -531,12 +598,12 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
                 linkedMap = s.links.linked,
                 scope = scope,
                 onClearSelection = { selected = emptySet() },
-                onSelectAll = {
-                    selected = selected + visible.filter { it in s.links.linked }
+                onToggleVisible = {
+                    selected = toggleVisibleSelection(selected, visible.filter { it in s.links.linked })
                 },
                 onShare = {
                     val ids = selected.toList().sorted()
-                    val items = ids.mapNotNull { row -> s.links.linked[row]?.let { ShareItem(it, row) } }
+                    val items = shareOccurrences(selected, s.links.linked)
                     val attachments = items.map { it.attachment }.distinct()
                     scope.launch {
                         if (items.isNotEmpty()) {
@@ -583,12 +650,12 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot) {
                 linkedMap = s.links.linked,
                 scope = scope,
                 onClearSelection = { selected = emptySet() },
-                onSelectAll = {
-                    selected = selected + visible
+                onToggleVisible = {
+                    selected = toggleVisibleSelection(selected, visible)
                 },
                 onShare = {
                     val ids = selected.toList().sorted()
-                    val items = ids.mapNotNull { row -> s.links.linked[row]?.let { ShareItem(it, row) } }
+                    val items = shareOccurrences(selected, s.links.linked)
                     val attachments = items.map { it.attachment }.distinct()
                     scope.launch {
                         if (items.isNotEmpty()) {

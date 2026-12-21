@@ -26,7 +26,7 @@ fun SelectionToolbar(
     linkedMap: Map<Int, Int>, // row -> media index
     scope: CoroutineScope,
     onClearSelection: () -> Unit,
-    onSelectAll: () -> Unit,
+    onToggleVisible: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -50,7 +50,7 @@ fun SelectionToolbar(
             // Select all / Clear visible
             IconTooltip(tr(if (allVisibleSelected) R.string.w_clear else R.string.w_visible)) {
                 IconButton(
-                    onClick = if (allVisibleSelected) onClearSelection else onSelectAll,
+                    onClick = onToggleVisible,
                     enabled = visible.isNotEmpty()
                 ) {
                     Icon(
@@ -61,7 +61,7 @@ fun SelectionToolbar(
             }
 
             // Clear selection (when some selected but not all visible)
-            if (selected.isNotEmpty() && !allVisibleSelected) {
+            if (selected.isNotEmpty()) {
                 IconTooltip(tr(R.string.w_clear)) {
                     IconButton(onClick = onClearSelection) {
                         Icon(Icons.Rounded.Close, tr(R.string.w_clear))
@@ -111,14 +111,15 @@ fun MediaGridSelectionToolbar(
     linkedMap: Map<Int, Int>, // row -> media index
     scope: CoroutineScope,
     onClearSelection: () -> Unit,
-    onSelectAll: () -> Unit,
+    onToggleVisible: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val visibleSet = remember(visible) { visible.toSet() }
     val hidden = if (selected.isEmpty()) 0 else selected.count { it !in visibleSet }
-    val allVisibleSelected = visible.isNotEmpty() && visible.all { it in selected }
+    val selectable = visible.filter { it in linkedMap }
+    val allVisibleSelected = selectable.isNotEmpty() && selectable.all { it in selected }
     val hasFiles = selected.any { it in linkedMap }
 
     Row(
@@ -131,8 +132,8 @@ fun MediaGridSelectionToolbar(
         // Select all / Clear visible
         IconTooltip(tr(if (allVisibleSelected) R.string.w_clear else R.string.cp_selection)) {
             IconButton(
-                onClick = if (allVisibleSelected) onClearSelection else onSelectAll,
-                enabled = visible.isNotEmpty()
+                onClick = onToggleVisible,
+                enabled = selectable.isNotEmpty()
             ) {
                 Icon(
                     if (allVisibleSelected) Icons.Rounded.Close else Icons.Rounded.SelectAll,
@@ -142,7 +143,7 @@ fun MediaGridSelectionToolbar(
         }
 
         // Clear selection
-        if (selected.isNotEmpty() && !allVisibleSelected) {
+        if (selected.isNotEmpty()) {
             IconTooltip(tr(R.string.w_clear)) {
                 IconButton(onClick = onClearSelection) {
                     Icon(Icons.Rounded.Close, tr(R.string.w_clear))

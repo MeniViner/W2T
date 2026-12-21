@@ -21,6 +21,8 @@ import com.drdisagree.teledrive.presentation.components.iconFor
 import w2t.chat.MediaKind
 import w2t.chat.mediaKind
 import w2t.local.AttachmentTile
+import w2t.local.MediaTap
+import w2t.local.mediaTap
 
 /**
  * Position of a message within a consecutive group from the same sender.
@@ -175,6 +177,7 @@ fun MessageMediaContent(
     onError: () -> Unit,
     onOpen: () -> Unit,
     selected: Boolean,
+    selecting: Boolean = false,
     visualKinds: Set<MediaKind>,
     toggleSelection: () -> Unit,
     isPreview: Boolean = false,
@@ -185,7 +188,7 @@ fun MessageMediaContent(
 
     if (!file.isFile) {
         // Cloud file - show download button
-        TextButton(onClick = onOpen) {
+        TextButton(onClick = { if (mediaTap(selecting) == MediaTap.TOGGLE_SELECTION) toggleSelection() else onOpen() }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.CloudDownload, null, Modifier.size(20.dp))
                 Text(
@@ -215,13 +218,18 @@ fun MessageMediaContent(
             }
         }
         AttachmentTile(file, animatedModifier, toggleSelection) {
-            if (!selected) onOpen() else toggleSelection()
+            // Selection mode is about any selected row, not only this one:
+            // tapping unselected media while selecting must add it, not open it.
+            if (mediaTap(selecting) == MediaTap.TOGGLE_SELECTION) toggleSelection() else onOpen()
         }
     } else {
         // Document, audio, etc.
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.clickable {
+                if (mediaTap(selecting) == MediaTap.TOGGLE_SELECTION) toggleSelection() else onOpen()
+            }
         ) {
             Icon(
                 if (kind in listOf(MediaKind.AUDIO, MediaKind.VOICE)) Icons.Rounded.PlayCircle else iconFor(file.name),
