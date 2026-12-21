@@ -1,0 +1,36 @@
+<resources>
+    <string name="nav_home">בית</string>
+    <string name="nav_gallery">גלריה</string>
+    <string name="nav_settings">הגדרות</string>
+    <string name="common_back">חזרה</string>
+    <string name="home_section_recent">אחרונים</string>
+    <string name="home_choose_folders">בחירת תיקיות</string>
+    <string name="home_backup_never">עדיין אין גיבוי</string>
+    <string name="home_backup_nothing_to_back_up">אין מה לגבות</string>
+    <string name="gallery_title">גלריה</string>
+    <string name="gallery_tab_all">הכול</string>
+    <string name="gallery_tab_photos">תמונות</string>
+    <string name="gallery_tab_videos">סרטונים</string>
+    <string name="gallery_tab_albums">אלבומים</string>
+    <string name="gallery_no_media">אין מדיה</string>
+    <string name="gallery_no_albums">אין אלבומים</string>
+    <string name="gallery_photos_videos_appear_here">תמונות וסרטונים יופיעו כאן לאחר ייבוא או גיבוי.</string>
+    <string name="gallery_albums_appear_organise_media">לאחר סידור המדיה בתיקיות יופיעו כאן אלבומים.</string>
+    <string name="collection_archived_subtitle">לא מוצגים ברשימה הראשית</string>
+    <string name="collection_archived_title">ארכיון</string>
+    <string name="collection_hidden_title">מוסתרים</string>
+    <string name="collection_hidden_subtitle">מוצגים רק כאן</string>
+    <string name="local_import_result">נשמרו במכשיר %1$d · דולגו %2$d · נכשלו %3$d</string>
+    <string name="files_back_import_appear">קבצים שתגבו או תייבאו יופיעו כאן.</string>
+    <string name="files_nothing_here_yet">עדיין אין כאן קבצים</string>
+    <string name="files_search">חיפוש</string>
+    <string name="files_new_folder">תיקייה חדשה</string>
+    <string name="nav_chats">שיחות</string>
+    <string name="common_empty">ריקה</string>
+    <string name="home_deleted_files_kept_removal">פריטים שנמחקו ונשמרו לפני הסרה</string>
+    <string name="transfers">העברות</string>
+    <string name="transfers_no_transfers">אין העברות</string>
+    <string name="transfers_uploads_downloads_appear_here">העלאות והורדות יופיעו כאן.</string>
+    <string name="trash_empty">סל המחזור ריק</string>
+    <string name="trash_kept_until_removed">פריטים שנמחקו נשארים כאן עד להסרה.</string>
+</resources>

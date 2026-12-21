@@ -1,0 +1,4 @@
+<resources>
+    <string name="local_import_result">Saved locally %1$d · Skipped %2$d · Failed %3$d</string>
+    <string name="nav_chats">Chats</string>
+</resources>

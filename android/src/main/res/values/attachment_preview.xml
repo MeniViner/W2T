@@ -1,0 +1,10 @@
+<resources>
+    <string name="w_attachment_open">Open with…</string>
+    <string name="w_attachment_share">Share file</string>
+    <string name="w_attachment_close">Close</string>
+    <string name="w_attachment_notice">Opening externally or sharing gives the chosen app a copy of this file.</string>
+    <string name="w_attachment_missing">This file is no longer available.</string>
+    <string name="w_attachment_failed">Preview unavailable. You can try another app.</string>
+    <string name="w_attachment_error">Could not prepare or open this file. Check available space and installed apps.</string>
+    <string name="w_attachment_copy">Preparing a temporary copy…</string>
+</resources>

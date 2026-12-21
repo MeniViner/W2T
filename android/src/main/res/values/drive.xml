@@ -1,0 +1,33 @@
+<resources>
+    <string name="drive_title">Local files</string>
+    <string name="drive_folder">New folder</string>
+    <string name="drive_import">Import files</string>
+    <string name="drive_rename">Rename</string>
+    <string name="drive_copy">Copy</string>
+    <string name="drive_move">Move</string>
+    <string name="drive_paste">Move here</string>
+    <string name="drive_duplicate">Copy here</string>
+    <string name="drive_favorite">Add to favorites</string>
+    <string name="drive_unfavorite">Remove from favorites</string>
+    <string name="drive_favorites">Favorites</string>
+    <string name="drive_trash">Trash</string>
+    <string name="drive_remove">Move to trash</string>
+    <string name="drive_confirm">Selected items and their contents will be hidden until you restore them.</string>
+    <string name="drive_restore">Restore</string>
+    <string name="drive_save">Save</string>
+    <string name="drive_cancel">Cancel</string>
+    <string name="drive_back">Back</string>
+    <string name="drive_all">Select all</string>
+    <string name="drive_clear">Clear selection</string>
+    <string name="drive_name">Name</string>
+    <string name="drive_grid">Grid</string>
+    <string name="drive_list">List</string>
+    <string name="drive_search">Search here</string>
+    <string name="drive_empty">No items here</string>
+    <string name="drive_invalid">Check the name, destination and existing items. A folder cannot be moved inside itself.</string>
+    <string name="drive_failure">Unable to complete this action. Check file access and available storage.</string>
+    <string name="drive_ok">OK</string>
+    <string name="drive_select">Long press an item to select it.</string>
+    <string name="drive_restore_hint">Select items to restore. If the folder is gone, files return to the main folder. Existing files are kept.</string>
+    <string name="drive_import_hint">Imports stay on this device. Duplicate names get a number.</string>
+</resources>

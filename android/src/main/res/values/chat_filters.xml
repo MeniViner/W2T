@@ -1,0 +1,26 @@
+<resources>
+    <string name="cf_search">Search messages and senders</string>
+    <string name="cf_senders">Senders</string>
+    <string name="cf_type">Media type</string>
+    <string name="cf_photo">Photos</string>
+    <string name="cf_video">Videos</string>
+    <string name="cf_voice">Voice messages</string>
+    <string name="cf_sticker">Stickers</string>
+    <string name="cf_audio">Audio</string>
+    <string name="cf_gif">GIF</string>
+    <string name="cf_document">Documents</string>
+    <string name="cf_unknown">Other</string>
+    <string name="cf_calendar">Dates in the source time zone</string>
+    <string name="cf_today">Today</string>
+    <string name="cf_week">Last 7 days</string>
+    <string name="cf_month">Last 30 days</string>
+    <string name="cf_export">Since last export</string>
+    <string name="cf_since">From %1$s</string>
+    <string name="cf_until">Through %1$s</string>
+    <string name="cf_any">Any date</string>
+    <string name="cf_order">Sort order</string>
+    <string name="cf_source">Original</string>
+    <string name="cf_newest">Newest first</string>
+    <string name="cf_oldest">Oldest first</string>
+    <string name="cf_reset">Show all and reset filters</string>
+</resources>

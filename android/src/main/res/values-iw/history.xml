@@ -1,0 +1,20 @@
+<resources>
+    <string name="history_saved">נשמר</string>
+    <string name="history_skipped">דולג</string>
+    <string name="history_replaced">הוחלף</string>
+    <string name="history_failed">נכשל</string>
+    <string name="history_protected">ההחלפה נדחתה</string>
+    <string name="history_verified">מאומת</string>
+    <string name="history_unknown">לא אומת</string>
+    <string name="history_undated">אין תאריך הודעה</string>
+    <string name="history_older">שמירה קודמת</string>
+    <string name="history_newer">שמירה חדשה יותר</string>
+    <string name="history_next">העמוד הבא</string>
+    <string name="history_prev">העמוד הקודם</string>
+    <string name="history_confirm">למחוק לצמיתות את %1$s מההורדות? הייבוא המקורי לא ישתנה.</string>
+    <string name="history_open_error">הקובץ אינו זמין או שאין יישום מתאים לפתיחה</string>
+    <string name="history_ledger_error">הקובץ נמחק, אך עדכון ההיסטוריה נכשל.</string>
+    <string name="history_counts">%1$d מתוך %2$d תוצאות</string>
+    <string name="history_check">%1$s · %2$s</string>
+    <string name="history_retained">העותק הקודם נשמר.</string>
+</resources>

@@ -1,0 +1,316 @@
+package com.drdisagree.teledrive.presentation.search
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.domain.model.DriveFolder
+import com.drdisagree.teledrive.domain.model.FileCategory
+import com.drdisagree.teledrive.domain.model.FileQuerySpec
+import com.drdisagree.teledrive.domain.model.FileSortField
+import com.drdisagree.teledrive.domain.model.SortDirection
+import com.drdisagree.teledrive.domain.repository.FileRepository
+import com.drdisagree.teledrive.domain.repository.TransferRepository
+import com.drdisagree.teledrive.domain.repository.TrashRepository
+import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
+import com.drdisagree.teledrive.presentation.common.UiText
+import com.drdisagree.teledrive.presentation.common.UserNotices
+import com.drdisagree.teledrive.presentation.common.folderPathOf
+import com.drdisagree.teledrive.presentation.common.toUiText
+import com.drdisagree.teledrive.presentation.components.FileInfoTarget
+import com.drdisagree.teledrive.presentation.files.RenameTarget
+import com.drdisagree.teledrive.presentation.files.ShareRequest
+import com.drdisagree.teledrive.presentation.navigation.Route
+import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.files_copied_all
+import com.drdisagree.teledrive.resources.files_copied_partial
+import com.drdisagree.teledrive.resources.files_share_needs_local
+import com.drdisagree.teledrive.resources.message_moved_count
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+
+/** Queries only the local index; nothing remote happens while typing. */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class SearchViewModel(
+    savedStateHandle: SavedStateHandle,
+    private val fileRepository: FileRepository,
+    private val trashRepository: TrashRepository,
+    private val transferRepository: TransferRepository,
+    private val makeAvailableOffline: MakeAvailableOfflineUseCase,
+    private val notices: UserNotices
+) : ViewModel() {
+
+    private val selection = MutableStateFlow<Set<String>>(emptySet())
+    private val _clickSelection = MutableStateFlow(false)
+    val clickSelection: StateFlow<Boolean> = _clickSelection.asStateFlow()
+
+    private val query = MutableStateFlow("")
+    private val filters = MutableStateFlow(
+        SearchFilters(
+            category = savedStateHandle.toRoute<Route.Search>().category
+                ?.let { name -> FileCategory.entries.firstOrNull { it.name == name } }
+        )
+    )
+    private val searching = MutableStateFlow(false)
+
+    private val results = combine(
+        query.debounce(250.milliseconds).distinctUntilChanged(),
+        filters
+    ) { text, filterValues -> text to filterValues }
+        .flatMapLatest { (text, filterValues) ->
+            if (text.isBlank() && filterValues.category == null &&
+                !filterValues.backedUpOnly && !filterValues.notBackedUpOnly &&
+                filterValues.minSizeMb == null
+            ) {
+                flowOf(emptyList())
+            } else {
+                searching.update { true }
+                fileRepository.observeFiles(
+                    FileQuerySpec(
+                        nameQuery = text.takeIf { it.isNotBlank() },
+                        categories = filterValues.category?.let { listOf(it) } ?: emptyList(),
+                        backedUpOnly = filterValues.backedUpOnly,
+                        notBackedUpOnly = filterValues.notBackedUpOnly,
+                        minSizeBytes = filterValues.minSizeMb?.let { it.toLong() * 1024 * 1024 },
+                        showArchived = true,
+                        sortField = filterValues.sortField,
+                        sortDirection = filterValues.sortDirection
+                    )
+                ).map { list ->
+                    searching.update { false }
+                    list.take(500)
+                }
+            }
+        }
+
+    private val folderResults = combine(
+        query.debounce(250.milliseconds).distinctUntilChanged(),
+        filters
+    ) { text, filterValues -> text to filterValues }
+        .flatMapLatest { (text, filterValues) ->
+            val fileOnlyFilterActive = filterValues.category != null ||
+                    filterValues.backedUpOnly ||
+                    filterValues.notBackedUpOnly ||
+                    filterValues.minSizeMb != null
+            if (text.isBlank() || fileOnlyFilterActive) {
+                flowOf(emptyList())
+            } else {
+                fileRepository.searchFolders(text, showArchived = true)
+            }
+        }
+
+    private val base: Flow<SearchUiState> = combine(
+        query,
+        filters,
+        results,
+        searching,
+        folderResults
+    ) { text, filterValues, resultList, isSearching, folderList ->
+        SearchUiState(
+            query = text,
+            filters = filterValues,
+            results = resultList,
+            folders = folderList,
+            searching = isSearching,
+            searched = text.isNotBlank() || filterValues != SearchFilters()
+        )
+    }
+
+    val uiState: StateFlow<SearchUiState> = combine(base, selection) { state, selected ->
+        // Results change as the query does, so a selection cannot outlive them.
+        state.copy(selection = selected.intersect(state.results.map { it.id }.toSet()))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+    fun toggleSelection(id: String) {
+        _clickSelection.update { false }
+        selection.update { current -> if (id in current) current - id else current + id }
+    }
+
+    fun clearSelection() = selection.update { emptySet() }
+
+    fun selectOnly(id: String, byClick: Boolean) {
+        _clickSelection.update { byClick }
+        selection.update { setOf(id) }
+    }
+
+    fun selectRange(ids: List<String>) {
+        _clickSelection.update { false }
+        selection.update { ids.toSet() }
+    }
+
+    fun selectAll() {
+        _clickSelection.update { false }
+        selection.value = uiState.value.results.map { it.id }.toSet()
+    }
+
+    fun downloadSelected() {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch { ids.forEach { transferRepository.enqueueDownload(it) } }
+    }
+
+    private val _shareRequests = MutableSharedFlow<ShareRequest>(extraBufferCapacity = 2)
+    val shareRequests = _shareRequests.asSharedFlow()
+
+    private val _renameTarget = MutableStateFlow<RenameTarget?>(null)
+    val renameTarget: StateFlow<RenameTarget?> = _renameTarget.asStateFlow()
+
+    private val _infoTarget = MutableStateFlow<FileInfoTarget?>(null)
+    val infoTarget: StateFlow<FileInfoTarget?> = _infoTarget.asStateFlow()
+
+    fun favoriteSelected(favorite: Boolean) {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch { fileRepository.setFilesFavorite(ids, favorite) }
+    }
+
+    fun hideSelected() {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch { fileRepository.setFilesHidden(ids, true) }
+    }
+
+    fun archiveSelected(archived: Boolean) {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch { fileRepository.setFilesArchived(ids, archived) }
+    }
+
+    fun moveSelected(targetFolderId: String?) {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch {
+            when (val result = fileRepository.moveFiles(ids, targetFolderId)) {
+                is AppResult.Success ->
+                    notices.post(UiText.Resource(Res.string.message_moved_count, ids.size))
+
+                is AppResult.Failure -> notices.post(result.error.toUiText())
+            }
+        }
+    }
+
+    fun copySelected(targetFolderId: String?) {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch {
+            when (val result = fileRepository.copyFiles(ids, targetFolderId)) {
+                is AppResult.Success -> notices.post(
+                    if (result.value == ids.size) {
+                        UiText.Resource(Res.string.files_copied_all, result.value)
+                    } else {
+                        UiText.Resource(Res.string.files_copied_partial, result.value, ids.size)
+                    }
+                )
+
+                is AppResult.Failure -> notices.post(result.error.toUiText())
+            }
+        }
+    }
+
+    fun shareSelected() {
+        val files = uiState.value.selectedFiles
+        if (files.isEmpty()) return
+        clearSelection()
+        val paths = files.mapNotNull { it.localPath }
+        if (paths.size < files.size) {
+            notices.post(UiText.Resource(Res.string.files_share_needs_local))
+        }
+        if (paths.isEmpty()) return
+        val mimeType = files.map { it.mimeType }.distinct().singleOrNull() ?: "*/*"
+        _shareRequests.tryEmit(ShareRequest(paths, mimeType))
+    }
+
+    fun requestRenameSelected() {
+        val file = uiState.value.selectedFiles.singleOrNull() ?: return
+        _renameTarget.value = RenameTarget(file.id, file.name, isFolder = false)
+    }
+
+    fun dismissRename() {
+        _renameTarget.value = null
+    }
+
+    fun confirmRename(newName: String) {
+        val target = _renameTarget.value ?: return
+        _renameTarget.value = null
+        clearSelection()
+        viewModelScope.launch {
+            val result = fileRepository.renameFile(target.id, newName)
+            if (result is AppResult.Failure) notices.post(result.error.toUiText())
+        }
+    }
+
+    fun showInfoForSelection() {
+        val file = uiState.value.selectedFiles.singleOrNull() ?: return
+        clearSelection()
+        viewModelScope.launch {
+            _infoTarget.value = FileInfoTarget(file, fileRepository.folderPathOf(file.folderId))
+        }
+    }
+
+    fun dismissInfo() {
+        _infoTarget.value = null
+    }
+
+    suspend fun childFolders(parentId: String?): List<DriveFolder> =
+        fileRepository.observeFolders(parentId, showHidden = true, showArchived = true).first()
+
+    suspend fun createFolderIn(parentId: String?, name: String): Boolean =
+        when (val result = fileRepository.createFolder(parentId, name)) {
+            is AppResult.Success -> true
+            is AppResult.Failure -> {
+                notices.post(result.error.toUiText())
+                false
+            }
+        }
+
+    fun setSelectedAvailableOffline(available: Boolean) {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch { makeAvailableOffline(ids, available = available) }
+    }
+
+    fun trashSelected() {
+        val ids = selection.value.toList()
+        clearSelection()
+        viewModelScope.launch {
+            withContext(NonCancellable) { trashRepository.moveFilesToTrash(ids) }
+        }
+    }
+
+    fun setQuery(value: String) = query.update { value }
+
+    fun setCategory(category: FileCategory?) = filters.update { it.copy(category = category) }
+
+    fun setBackedUpOnly(value: Boolean) = filters.update {
+        it.copy(backedUpOnly = value, notBackedUpOnly = if (value) false else it.notBackedUpOnly)
+    }
+
+    fun setNotBackedUpOnly(value: Boolean) = filters.update {
+        it.copy(notBackedUpOnly = value, backedUpOnly = if (value) false else it.backedUpOnly)
+    }
+
+    fun setSort(field: FileSortField, direction: SortDirection) = filters.update {
+        it.copy(sortField = field, sortDirection = direction)
+    }
+}

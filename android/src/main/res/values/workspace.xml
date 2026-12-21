@@ -1,0 +1,25 @@
+<resources>
+    <string name="ws_home">Home</string>
+    <string name="ws_files">Files</string>
+    <string name="ws_gallery">Gallery</string>
+    <string name="ws_secure">Encrypted backup and restore</string>
+    <string name="ws_recent">Recent files</string>
+    <string name="ws_import">Add files</string>
+    <string name="ws_private">Private on this device</string>
+    <string name="ws_empty">Add a photo or video to Files to see it here.</string>
+    <string name="ws_search">Search by name</string>
+    <string name="ws_fav">Favorites</string>
+    <string name="ws_notes">Notes</string>
+    <string name="ws_newnote">New note</string>
+    <string name="ws_body">Write a note</string>
+    <string name="ws_delete">Delete note permanently?</string>
+    <string name="ws_history">Saved copies</string>
+    <string name="ws_size">Grid size</string>
+    <string name="ws_oops">Cannot open the local library.</string>
+    <string name="ws_intro">Your drive is empty. Import files or open a WhatsApp conversation to get started.</string>
+    <string name="ws_archive">Conversations on this device</string>
+    <string name="ws_chats">Chats</string>
+    <string name="w2t_brand">W2T</string>
+    <string name="w2t_language">עברית</string>
+    <string name="w2t_open">Open chats</string>
+</resources>

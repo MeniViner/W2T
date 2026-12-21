@@ -1,0 +1,26 @@
+<resources>
+    <string name="cf_search">חיפוש הודעות ושולחים</string>
+    <string name="cf_senders">שולחים</string>
+    <string name="cf_type">סוג מדיה</string>
+    <string name="cf_photo">תמונות</string>
+    <string name="cf_video">סרטונים</string>
+    <string name="cf_voice">הודעות קוליות</string>
+    <string name="cf_sticker">מדבקות</string>
+    <string name="cf_audio">שמע</string>
+    <string name="cf_gif">GIF</string>
+    <string name="cf_document">מסמכים</string>
+    <string name="cf_unknown">אחר</string>
+    <string name="cf_calendar">תאריכים לפי אזור הזמן של השיחה</string>
+    <string name="cf_today">היום</string>
+    <string name="cf_week">7 הימים האחרונים</string>
+    <string name="cf_month">30 הימים האחרונים</string>
+    <string name="cf_export">מהייצוא האחרון</string>
+    <string name="cf_since">החל מ־%1$s</string>
+    <string name="cf_until">עד %1$s כולל</string>
+    <string name="cf_any">כל תאריך</string>
+    <string name="cf_order">סדר תצוגה</string>
+    <string name="cf_source">מקורי</string>
+    <string name="cf_newest">מהחדש לישן</string>
+    <string name="cf_oldest">מהישן לחדש</string>
+    <string name="cf_reset">הצגת הכול ואיפוס הסינון</string>
+</resources>

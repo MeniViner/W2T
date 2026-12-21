@@ -1,0 +1,35 @@
+<resources>
+    <string name="chat_untitled">Imported chat</string>
+    <string name="chat_system">Automatic</string>
+    <string name="chat_downloads">Save media to Downloads</string>
+    <string name="chat_auto_cloud">Back up media on import</string>
+    <string name="chat_upload">Back up this chat’s media</string>
+    <string name="chat_connected">Telegram media</string>
+    <string name="chat_setup">Enable Telegram backup in Settings</string>
+    <string name="chat_confirm">Upload media from this chat to your private Telegram channel?</string>
+    <string name="chat_wait">Telegram requested a pause</string>
+    <string name="chat_lookup_failed">Backup search failed</string>
+    <string name="chat_create_failed">Could not enable backup</string>
+    <string name="chat_unlock_failed">Cannot unlock backup</string>
+    <string name="chat_pending">Previous request pending. Check Telegram.</string>
+    <string name="chat_upload_failed">Media backup incomplete</string>
+    <string name="chat_restore_failed">Could not restore all media</string>
+    <string name="chat_date_fallback">Unknown date</string>
+    <string name="chat_code">Error %1$d</string>
+    <string name="chat_retry">Retry</string>
+    <string name="backup_ready">Media backed up to Telegram</string>
+    <string name="backup_waiting">Waiting for Telegram backup</string>
+    <string name="backup_syncing">Backing up to Telegram</string>
+    <string name="w_connecting">Connecting to Telegram</string>
+    <string name="w_queued">Queued</string>
+    <string name="w_unverified">No verified backup</string>
+    <string name="w_auto">Automatic backup</string>
+    <string name="w_connect_backup">Media is backed up to a private Telegram channel</string>
+    <string name="w_choose_name">Choose my name</string>
+    <string name="w_voice">Voice message</string>
+    <string name="w_filters_sort">Filter and sort</string>
+    <string name="w_by_date">Search by date</string>
+    <string name="w_share_files">Share files</string>
+    <string name="backup_file_count">%1$d / %2$d</string>
+    <string name="empty_chats">No chats yet</string>
+</resources>

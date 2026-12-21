@@ -1,0 +1,36 @@
+<resources>
+    <string name="cloud_drive_title">כונן W2T</string>
+    <string name="cloud_drive_find">חיפוש כונן</string>
+    <string name="cloud_drive_create">הפעלת גיבוי מדיה</string>
+    <string name="cloud_drive_unlock">פתיחת גיבוי מדיה</string>
+    <string name="cloud_drive_ambiguous">נמצאו כמה ערוצים מתאימים. לא נבחר ערוץ.</string>
+    <string name="cloud_drive_denied">לא ניתן לאמת שהערוץ פרטי ובבעלותך.</string>
+    <string name="cloud_drive_upload">גיבוי קובץ</string>
+    <string name="cloud_drive_refresh">רענון רשימת הקבצים</string>
+    <string name="cloud_drive_lock">נעילת הגיבוי</string>
+    <string name="cloud_drive_recent">בחירה מהקבצים האחרונים</string>
+    <string name="cloud_drive_empty">אין קבצים מקומיים</string>
+    <string name="cloud_drive_chats">שיחות שמורות</string>
+    <string name="cloud_drive_backup">גיבוי שיחות</string>
+    <string name="cloud_drive_restore">שחזור שיחות</string>
+    <string name="cloud_drive_files">קבצים בענן</string>
+    <string name="cloud_drive_no_remote">עדיין אין קבצים</string>
+    <string name="cloud_drive_download">הורדה לקבצים</string>
+    <string name="cloud_drive_more">הצגת עוד</string>
+    <string name="cloud_drive_confirm_create">מדיה מייבואים קיימים וחדשים תגובה בערוץ פרטי בטלגרם. אין אפשרות לאפס את הסיסמה.</string>
+    <string name="cloud_drive_confirm_backup">כל השיחות השמורות והמדיה יגובו בהצפנה. נדרשת אותה סיסמת שיחות לשחזור ולגיבוי הבא.</string>
+    <string name="cloud_drive_confirm_restore">השיחות המשוחזרות יתווספו לספרייה.</string>
+    <string name="cloud_drive_repeat">אימות הסיסמה</string>
+    <string name="cloud_drive_password">סיסמה (לפחות 12 תווים)</string>
+    <string name="cloud_drive_error">הפעולה נכשלה. בדקו את החיבור והסיסמה.</string>
+    <string name="cloud_drive_paused">ההעברות מושהות. בדקו את הכונן לפני חידוש.</string>
+    <string name="cloud_drive_queued">נוסף לתור ההעברות</string>
+    <string name="cloud_drive_unchanged">הכול מעודכן.</string>
+    <string name="cloud_drive_restored">השיחות שוחזרו</string>
+    <string name="cloud_drive_backed_up">גיבוי השיחות הושלם.</string>
+    <string name="cloud_switch">החלפת כונן</string>
+    <string name="cloud_name">שם הכונן</string>
+    <string name="cloud_scope">ריק לכונן הראשי. אותיות באנגלית, ספרות ומקפים בלבד. השם גלוי לטלגרם.</string>
+    <string name="cloud_play">ניגון</string>
+    <string name="cloud_play_failed">הניגון נעצר. יש לבדוק את הגישה ולנסות שוב.</string>
+</resources>

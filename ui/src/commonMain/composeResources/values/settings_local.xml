@@ -1,0 +1,7 @@
+<resources>
+    <string name="language_hebrew">עברית</string>
+    <string name="local_settings_connection">Telegram connection required</string>
+    <string name="local_settings_files">Device storage</string>
+    <string name="local_settings_access">Selected files and folders only</string>
+    <string name="local_settings_about">Based on TeleDrive</string>
+</resources>

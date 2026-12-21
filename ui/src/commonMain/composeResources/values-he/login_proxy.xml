@@ -1,0 +1,23 @@
+<resources>
+    <string name="proxy_add">הוספת שרת מתווך</string>
+    <string name="proxy_delete_action">מחיקה</string>
+    <string name="proxy_delete_message">השרת %1$s יוסר מהרשימה.</string>
+    <string name="proxy_delete_title">למחוק את השרת?</string>
+    <string name="proxy_edit">עריכת שרת</string>
+    <string name="proxy_host">כתובת השרת</string>
+    <string name="proxy_import">ייבוא</string>
+    <string name="proxy_link">קישור לשרת</string>
+    <string name="proxy_link_not_recognised">זה אינו קישור תקין לשרת מתווך</string>
+    <string name="proxy_name_optional">שם (לא חובה)</string>
+    <string name="proxy_password_optional">סיסמה (לא חובה)</string>
+    <string name="proxy_paste_link">הדבקת קישור</string>
+    <string name="proxy_paste_link_summary">יש להדביק קישור מסוג tg:// או t.me למילוי פרטי השרת.</string>
+    <string name="proxy_port">יציאה</string>
+    <string name="proxy_route_needs_one">כדי להפעיל יש לשמור שרת</string>
+    <string name="proxy_route_off_summary">חיבור ישיר לטלגרם</string>
+    <string name="proxy_route_on_summary">חיבור לטלגרם דרך השרת שנבחר</string>
+    <string name="proxy_route_through">שימוש בשרת מתווך</string>
+    <string name="proxy_saved">שרתים שמורים</string>
+    <string name="proxy_secret">מפתח סודי</string>
+    <string name="proxy_username_optional">שם משתמש (לא חובה)</string>
+</resources>

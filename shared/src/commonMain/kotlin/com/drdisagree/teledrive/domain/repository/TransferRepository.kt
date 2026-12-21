@@ -1,0 +1,58 @@
+package com.drdisagree.teledrive.domain.repository
+
+import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.domain.model.TransferTask
+import com.drdisagree.teledrive.domain.model.TransferSection
+import kotlinx.coroutines.flow.Flow
+
+interface TransferRepository {
+    /** Only a connected legacy drive may opt in to automatic imports. */
+    val automaticImports: Boolean get() = true
+
+    /** Bounded, because a backup can queue tens of thousands of transfers. */
+    fun observeSection(
+        section: TransferSection,
+        limit: Int,
+        chatId: Long? = null
+    ): Flow<List<TransferTask>>
+
+    fun observeSectionCount(section: TransferSection, chatId: Long? = null): Flow<Int>
+
+    fun observeActiveCount(chatId: Long? = null): Flow<Int>
+
+    fun observeActiveForFile(fileId: String): Flow<TransferTask?>
+
+    fun observeActiveDownloads(): Flow<List<TransferTask>>
+
+    suspend fun enqueueUpload(fileId: String, priority: Int = 0): AppResult<String>
+
+    suspend fun enqueuePendingUploads(): AppResult<Int>
+
+    /**
+     * Checks are answered once per run and rows written in batches, so a large scan avoids a round
+     * trip per file.
+     */
+    suspend fun enqueueBackupBatch(fileIds: List<String>, sessionId: String): AppResult<Int>
+
+    suspend fun enqueueDownload(fileId: String, priority: Int = 0): AppResult<String>
+
+    suspend fun pause(id: String)
+
+    suspend fun resume(id: String)
+
+    suspend fun cancel(id: String)
+
+    suspend fun cancelForFiles(fileIds: List<String>)
+
+    suspend fun retry(id: String)
+
+    suspend fun pauseAll(chatId: Long? = null)
+
+    suspend fun resumeAll(chatId: Long? = null)
+
+    suspend fun cancelAll(chatId: Long? = null)
+
+    suspend fun clearFinished(chatId: Long? = null)
+
+    suspend fun recoverOrphanedTransfers()
+}

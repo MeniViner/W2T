@@ -1,0 +1,27 @@
+<resources>
+    <string name="folder_heading">גיבוי תיקייה</string>
+    <string name="folder_settings">תיקייה במכשיר</string>
+    <string name="folder_off">כבוי</string>
+    <string name="folder_busy">בדיקת קבצים · הועלו %1$d קבצים</string>
+    <string name="folder_done">הבדיקה הסתיימה · הועלו %1$d קבצים חדשים</string>
+    <string name="folder_review">הגיבוי נעצר. בדקו את ההעברות.</string>
+    <string name="folder_waiting">בהמתנה</string>
+    <string name="folder_cancel">עצירת הבדיקה</string>
+    <string name="folder_pick">בחירת תיקייה מקומית</string>
+    <string name="folder_limit">עד 5,000 פריטים. ללא קבצים מוסתרים, תיקיות מוגנות וקובצי TXT, ZIP או W2T.</string>
+    <string name="folder_hourly">בדיקה מדי שעה</string>
+    <string name="folder_scope">כשהאפליקציה פועלת והכונן פתוח</string>
+    <string name="folder_wifi">רק ברשת אלחוטית</string>
+    <string name="folder_metered">לאפשר חיבור בתשלום לפי נפח</string>
+    <string name="folder_charging">רק בזמן טעינה</string>
+    <string name="folder_small">דילוג על קבצים מעל 100 MiB</string>
+    <string name="folder_exclude">שמות או תבניות לדילוג</string>
+    <string name="folder_example">*.tmp, פרטי, תמונות/**/מקור</string>
+    <string name="folder_preview">סקירת הגיבוי</string>
+    <string name="folder_once">גיבוי חד־פעמי</string>
+    <string name="folder_recurring">מדי שעה</string>
+    <string name="folder_confirm">%1$d קבצים (%2$s) · דילוג על %3$d · %4$s. עותק מקומי וגיבוי מוצפן בטלגרם.</string>
+    <string name="folder_run">שמירה וגיבוי</string>
+    <string name="folder_remove">הפסקת מעקב</string>
+    <string name="folder_remove_info">להסיר את הגדרות הגיבוי לתיקייה? העותקים הקיימים במכשיר ובענן יישמרו.</string>
+</resources>

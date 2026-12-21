@@ -1,0 +1,10 @@
+<resources>
+    <string name="w_attachment_open">פתיחה באמצעות…</string>
+    <string name="w_attachment_share">שיתוף קובץ</string>
+    <string name="w_attachment_close">סגירה</string>
+    <string name="w_attachment_notice">בפתיחה באפליקציה אחרת או בשיתוף, האפליקציה שתבחרו תקבל עותק של הקובץ הזה.</string>
+    <string name="w_attachment_missing">הקובץ כבר אינו זמין.</string>
+    <string name="w_attachment_failed">אין תצוגה מקדימה לקובץ הזה. אפשר לנסות אפליקציה אחרת.</string>
+    <string name="w_attachment_error">לא ניתן להכין או לפתוח את הקובץ. בדקו את המקום הפנוי ואת האפליקציות המותקנות.</string>
+    <string name="w_attachment_copy">מכינים עותק זמני…</string>
+</resources>

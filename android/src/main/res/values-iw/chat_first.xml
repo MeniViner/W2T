@@ -1,0 +1,35 @@
+<resources>
+    <string name="chat_untitled">שיחה מיובאת</string>
+    <string name="chat_system">אוטומטי</string>
+    <string name="chat_downloads">שמירת מדיה בהורדות</string>
+    <string name="chat_auto_cloud">גיבוי מדיה בייבוא</string>
+    <string name="chat_upload">גיבוי המדיה של השיחה</string>
+    <string name="chat_connected">מדיה בטלגרם</string>
+    <string name="chat_setup">יש להפעיל גיבוי בטלגרם בהגדרות</string>
+    <string name="chat_confirm">לגבות את המדיה של השיחה בערוץ הפרטי בטלגרם?</string>
+    <string name="chat_wait">טלגרם ביקשה להמתין</string>
+    <string name="chat_lookup_failed">חיפוש הגיבוי נכשל</string>
+    <string name="chat_create_failed">הפעלת הגיבוי נכשלה</string>
+    <string name="chat_unlock_failed">פתיחת הגיבוי נכשלה</string>
+    <string name="chat_pending">בקשה קודמת ממתינה לאימות בטלגרם</string>
+    <string name="chat_upload_failed">גיבוי המדיה לא הושלם</string>
+    <string name="chat_restore_failed">חלק מהמדיה לא שוחזר</string>
+    <string name="chat_date_fallback">תאריך לא ידוע</string>
+    <string name="chat_code">שגיאה %1$d</string>
+    <string name="chat_retry">ניסיון נוסף</string>
+    <string name="backup_ready">המדיה גובתה בטלגרם</string>
+    <string name="backup_waiting">נדרש חיבור לטלגרם</string>
+    <string name="backup_syncing">מגבה בטלגרם</string>
+    <string name="w_connecting">מתחבר לטלגרם</string>
+    <string name="w_queued">בתור לגיבוי</string>
+    <string name="w_unverified">אין גיבוי מאומת</string>
+    <string name="w_auto">גיבוי אוטומטי</string>
+    <string name="w_connect_backup">המדיה תגובה בערוץ פרטי בטלגרם</string>
+    <string name="w_choose_name">בחירת השם שלי</string>
+    <string name="w_voice">הודעה קולית</string>
+    <string name="w_filters_sort">סינון ומיון</string>
+    <string name="w_by_date">חיפוש לפי תאריך</string>
+    <string name="w_share_files">שיתוף קבצים</string>
+    <string name="backup_file_count">%1$d / %2$d</string>
+    <string name="empty_chats">אין עדיין שיחות</string>
+</resources>

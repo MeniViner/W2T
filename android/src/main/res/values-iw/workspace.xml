@@ -1,0 +1,25 @@
+<resources>
+    <string name="ws_home">בית</string>
+    <string name="ws_files">קבצים</string>
+    <string name="ws_gallery">גלריה</string>
+    <string name="ws_secure">גיבוי מוצפן ושחזור</string>
+    <string name="ws_recent">קבצים אחרונים</string>
+    <string name="ws_import">הוספת קבצים</string>
+    <string name="ws_private">פרטי במכשיר זה</string>
+    <string name="ws_empty">הוסיפו תמונה או סרטון לקבצים כדי לצפות בהם כאן.</string>
+    <string name="ws_search">חיפוש לפי שם</string>
+    <string name="ws_fav">מועדפים</string>
+    <string name="ws_notes">פתקים</string>
+    <string name="ws_newnote">פתק חדש</string>
+    <string name="ws_body">כתיבת פתק</string>
+    <string name="ws_delete">למחוק את הפתק לצמיתות?</string>
+    <string name="ws_history">עותקים שנשמרו</string>
+    <string name="ws_size">גודל הרשת</string>
+    <string name="ws_oops">לא ניתן לפתוח את הספרייה המקומית.</string>
+    <string name="ws_intro">הכונן ריק. אפשר להוסיף קבצים או לפתוח שיחת וואטסאפ כדי להתחיל.</string>
+    <string name="ws_archive">שיחות במכשיר</string>
+    <string name="ws_chats">שיחות</string>
+    <string name="w2t_brand">W2T</string>
+    <string name="w2t_language">English</string>
+    <string name="w2t_open">לשיחות</string>
+</resources>

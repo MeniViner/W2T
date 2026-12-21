@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">W2T</string>
+    <string name="app_not_backed_up">לא גובה</string>
+    <string name="common_backup_not_backed_up">לא גובה</string>
+    <string name="common_category_documents">מסמכים</string>
+    <string name="common_storage_actions">אחסון</string>
+    <string name="home_backup_auto_off">הגיבוי האוטומטי כבוי</string>
+    <string name="home_not_backed_up_count">טרם גובו %1$d</string>
+    <string name="home_section_favorites">מועדפים</string>
+    <string name="home_section_storage">אחסון</string>
+    <string name="home_status_offline">ללא חיבור</string>
+    <string name="home_transfer_history">היסטוריית העברות</string>
+    <string name="home_transfer_history_subtitle">העלאות והורדות</string>
+    <string name="collection_favorites_subtitle">קבצים שסימנת בכוכב</string>
+    <string name="collection_favorites_title">מועדפים</string>
+    <string name="collection_offline_title">קבצים במכשיר</string>
+    <string name="collection_offline_subtitle">פתיחה ללא אינטרנט</string>
+    <string name="trash">סל המחזור</string>
+    <string name="nav_files">קבצים</string>
+    <string name="files">קבצים</string>
+    <string name="files_root_name">קבצים</string>
+    <string name="info_backup_none">לא גובה</string>
+    <string name="onboarding_files_live_own_private">הכונן משתמש בערוץ פרטי בחשבון הטלגרם שלך. החיבור אינו זמין בתצוגה המקדימה.</string>
+    <string name="onboarding_get_started">להתחלה</string>
+    <plurals name="file_count">
+        <item quantity="one">קובץ אחד</item>
+        <item quantity="other">%1$d קבצים</item>
+    </plurals>
+    <plurals name="home_back_up_pending">
+        <item quantity="one">גיבוי קובץ אחד</item>
+        <item quantity="other">גיבוי %1$d קבצים</item>
+    </plurals>
+    <string name="common_category_apps">אפליקציות</string>
+    <string name="common_category_archives">ארכיונים</string>
+    <string name="common_category_audio">שמע</string>
+    <string name="common_category_books">ספרים</string>
+    <string name="common_category_other">אחר</string>
+    <string name="common_category_photos">תמונות</string>
+    <string name="common_category_videos">סרטונים</string>
+</resources>

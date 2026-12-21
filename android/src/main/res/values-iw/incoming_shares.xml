@@ -1,0 +1,9 @@
+<resources>
+    <string name="share_choose">איך לפתוח את השיתוף?</string>
+    <string name="share_local">קבצים בשיתוף · %1$d</string>
+    <string name="share_chat">ייבוא שיחה</string>
+    <string name="share_files">שמירה בקבצים</string>
+    <string name="share_chat_busy">יש לסיים קודם את העבודה על השיחה הנוכחית ולשתף שוב.</string>
+    <string name="share_invalid">אין גישה לפריטים ששיתפתם. שתפו שוב עם הרשאת קריאה לקבצים המקוריים.</string>
+    <string name="share_busy">סיימו את השיתוף הקודם ונסו שוב.</string>
+</resources>

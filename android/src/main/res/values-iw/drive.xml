@@ -1,0 +1,33 @@
+<resources>
+    <string name="drive_title">קבצים מקומיים</string>
+    <string name="drive_folder">תיקייה חדשה</string>
+    <string name="drive_import">ייבוא קבצים</string>
+    <string name="drive_rename">שינוי שם</string>
+    <string name="drive_copy">העתקה</string>
+    <string name="drive_move">העברה</string>
+    <string name="drive_paste">העברה לכאן</string>
+    <string name="drive_duplicate">העתקה לכאן</string>
+    <string name="drive_favorite">הוספה למועדפים</string>
+    <string name="drive_unfavorite">הסרה מהמועדפים</string>
+    <string name="drive_favorites">מועדפים</string>
+    <string name="drive_trash">סל המחזור</string>
+    <string name="drive_remove">העברה לסל המחזור</string>
+    <string name="drive_confirm">הפריטים שנבחרו והתוכן שלהם יוסתרו עד לשחזור.</string>
+    <string name="drive_restore">שחזור</string>
+    <string name="drive_save">שמירה</string>
+    <string name="drive_cancel">ביטול</string>
+    <string name="drive_back">חזרה</string>
+    <string name="drive_all">בחירת הכול</string>
+    <string name="drive_clear">ניקוי בחירה</string>
+    <string name="drive_name">שם</string>
+    <string name="drive_grid">רשת</string>
+    <string name="drive_list">רשימה</string>
+    <string name="drive_search">חיפוש כאן</string>
+    <string name="drive_empty">אין כאן פריטים</string>
+    <string name="drive_invalid">בדקו את השם, את היעד ואת הפריטים הקיימים. אי אפשר להעביר תיקייה לתוך עצמה.</string>
+    <string name="drive_failure">לא ניתן להשלים את הפעולה. בדקו את הגישה לקבצים ואת המקום הפנוי.</string>
+    <string name="drive_ok">אישור</string>
+    <string name="drive_select">לחיצה ארוכה על פריט תבחר אותו.</string>
+    <string name="drive_restore_hint">בחרו פריטים לשחזור. אם תיקיית המקור חסרה, הקבצים יחזרו לתיקייה הראשית. קבצים קיימים יישמרו.</string>
+    <string name="drive_import_hint">הקבצים נשמרים במכשיר בלבד. לשמות כפולים יתווסף מספר.</string>
+</resources>

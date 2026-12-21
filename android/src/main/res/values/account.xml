@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_offline">Offline mode</string>
+    <string name="account_connect">Connect to Telegram</string>
+    <string name="account_resume">Resume sign-in</string>
+    <string name="account_paused">Connection paused</string>
+    <string name="account_locked">Session unavailable. Sign in again.</string>
+    <string name="account_failed">Connection failed. Try again.</string>
+    <string name="account_connected">Connected to Telegram</string>
+    <string name="account_pause">Pause connection</string>
+    <string name="account_logout">Sign out of Telegram</string>
+    <string name="account_forget">Remove local sign-in</string>
+    <string name="account_closing">Closing the connection…</string>
+    <string name="account_confirm_logout">Sign out of Telegram? Local chats and files will stay on this device.</string>
+    <string name="account_confirm_forget">Remove local credentials? The Telegram session will remain active.</string>
+    <string name="account_lock_unavailable">Set up a secure screen lock on this device before using W2T app lock.</string>
+    <string name="account_proxy">Proxy</string>
+    <string name="account_proxy_error">Cannot access proxy settings.</string>
+    <string name="account_proxy_init">The first connection may bypass the proxy.</string>
+</resources>

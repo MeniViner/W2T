@@ -1,0 +1,6 @@
+<resources>
+    <string name="note_search">חיפוש בפתקים</string>
+    <string name="note_empty">הפתקים שלך יופיעו כאן</string>
+    <string name="note_none">לא נמצאו פתקים מתאימים</string>
+    <string name="note_remove">מחיקה</string>
+</resources>

@@ -1,0 +1,4 @@
+<androidx.media3.ui.PlayerControlView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    app:animation_enabled="false" app:controller_layout_id="@layout/voice_bar" />

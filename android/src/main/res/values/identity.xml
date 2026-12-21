@@ -1,0 +1,13 @@
+<resources>
+    <string name="identity_title">Is this the same conversation?</string>
+    <string name="identity_body">A similar conversation already exists. Merging adds only the missing messages and files. Nothing is deleted.</string>
+    <string name="identity_existing">Existing conversation</string>
+    <string name="identity_incoming">Incoming export</string>
+    <string name="identity_merge">Merge into this conversation</string>
+    <string name="identity_new">Create new conversation</string>
+    <string name="identity_participants">Participants</string>
+    <string name="identity_dates">Date range</string>
+    <string name="identity_overlap">Recognisable overlap · %1$d messages</string>
+    <string name="identity_additions">About %1$d new messages</string>
+    <string name="identity_unreliable">The overlap cannot be determined reliably, so merging is unavailable for this conversation.</string>
+</resources>

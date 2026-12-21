@@ -1,0 +1,9 @@
+<resources>
+    <string name="share_choose">How should W2T open this?</string>
+    <string name="share_local">Shared files · %1$d</string>
+    <string name="share_chat">Import chat</string>
+    <string name="share_files">Save to Files</string>
+    <string name="share_chat_busy">Finish the current chat first, then share again.</string>
+    <string name="share_invalid">Cannot read the shared items. Share them again with access to the original files.</string>
+    <string name="share_busy">Finish a pending share and try again.</string>
+</resources>

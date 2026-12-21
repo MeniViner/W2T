@@ -1,0 +1,28 @@
+<resources>
+    <string name="recovery_title">גיבוי מקומי מוצפן</string>
+    <string name="recovery_export">גיבוי</string>
+    <string name="recovery_import">שחזור</string>
+    <string name="recovery_export_note">כל השיחות השמורות והקבצים המצורפים בקובץ מוצפן אחד.</string>
+    <string name="recovery_import_note">שחזור מקובץ W2T</string>
+    <string name="recovery_warning">לפחות 12 תווים. אין אפשרות לאפס את הסיסמה.</string>
+    <string name="recovery_password">סיסמת הגיבוי</string>
+    <string name="recovery_confirm">אימות הסיסמה</string>
+    <string name="recovery_choose">בחירת קובץ ותצוגה מקדימה</string>
+    <string name="recovery_create">בחירת יעד וגיבוי</string>
+    <string name="recovery_verified">הגיבוי נשמר ואומת</string>
+    <string name="recovery_error">לא ניתן לאמת את הגיבוי. בדקו את הסיסמה, הקובץ, ההרשאות והשטח הפנוי.</string>
+    <string name="recovery_write_error">הגיבוי לא אומת. בדקו את הספרייה, היעד המקומי והשטח הפנוי. ייתכן שהקובץ שנבחר חלקי.</string>
+    <string name="recovery_stopped">הפעולה נעצרה. אין להשתמש בקובץ שהכתיבה אליו לא הסתיימה.</string>
+    <string name="recovery_progress">בעיבוד · הועברו %1$d קי״ב</string>
+    <string name="recovery_counts">חדשות %1$d · זהות %2$d · נפרדות %3$d</string>
+    <string name="recovery_merge_note">להוסיף לספרייה? אפשר לבטל עד היציאה מהמסך.</string>
+    <string name="recovery_merge">הוספה לספרייה</string>
+    <string name="recovery_added">הגרסאות נוספו לספרייה.</string>
+    <string name="recovery_conflict">גרסה נפרדת</string>
+    <string name="recovery_undo">ביטול השחזור</string>
+    <string name="recovery_undo_note">להסיר רק את הגרסאות שנוספו בשחזור הזה? קובץ הגיבוי לא ישתנה.</string>
+    <string name="recovery_undone">השחזור בוטל.</string>
+    <string name="recovery_merge_error">עדכון הספרייה לא הושלם. בדקו את הגרסאות הקיימות לפני ניסיון נוסף.</string>
+    <string name="recovery_mismatch">הסיסמאות אינן תואמות.</string>
+    <string name="recovery_merged_counts">נוספו %1$d · דולגו %2$d · גרסאות נפרדות %3$d</string>
+</resources>

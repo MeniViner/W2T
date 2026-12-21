@@ -1,0 +1,23 @@
+<resources>
+    <string name="cp_source">Selected files · %1$d</string>
+    <string name="cp_files">Attachments · %1$d</string>
+    <string name="cp_date_order">Date order in the export</string>
+    <string name="cp_zone">Use a region such as Asia/Jerusalem</string>
+    <string name="cp_guide">How to export a conversation</string>
+    <string name="cp_library_search">Search chats</string>
+    <string name="cp_selection">Select available files</string>
+    <string name="cp_summary">%1$d of %2$d · %3$s</string>
+    <string name="cp_blocked">Text or unavailable media · %1$d</string>
+    <string name="cp_undated">Copies without a message date · %1$d</string>
+    <string name="cp_tip">Select messages or the transcript</string>
+    <string name="cp_location">Save to</string>
+    <string name="cp_organization">Organize copies</string>
+    <string name="cp_duplicates">Existing files</string>
+    <string name="cp_more">More actions</string>
+    <string name="cp_results">Matching messages · %1$d</string>
+    <string name="cp_selected">Selected</string>
+    <string name="cp_active">Filters applied</string>
+    <string name="cp_show_more">Read full message</string>
+    <string name="cp_less">Collapse</string>
+    <string name="cp_unavailable">Unavailable media · %1$d</string>
+</resources>

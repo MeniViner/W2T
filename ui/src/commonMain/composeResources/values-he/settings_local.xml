@@ -1,0 +1,125 @@
+<resources>
+    <string name="language_hebrew">עברית</string>
+    <string name="local_settings_connection">נדרש חיבור לטלגרם</string>
+    <string name="local_settings_files">אחסון מקומי</string>
+    <string name="local_settings_access">קבצים ותיקיות שנבחרו בלבד</string>
+    <string name="local_settings_about">מבוסס על TeleDrive</string>
+    <string name="settings">הגדרות</string>
+    <string name="settings_section_about_subtitle">גרסה, קישורים ועדכונים</string>
+    <string name="settings_section_about_title">אודות</string>
+    <string name="settings_section_account_subtitle">חיבור לטלגרם, סנכרון והתנתקות</string>
+    <string name="settings_section_account_title">חשבון</string>
+    <string name="settings_section_advanced_subtitle">העברות, ניסיונות חוזרים, שרת מתווך ויומן</string>
+    <string name="settings_section_advanced_title">אפשרויות מתקדמות</string>
+    <string name="settings_section_appearance_subtitle">ערכת נושא, רשת ופריסה</string>
+    <string name="settings_section_appearance_title">מראה</string>
+    <string name="settings_section_backup_subtitle">תיקיות, תזמון ורשת</string>
+    <string name="settings_section_backup_title">גיבוי</string>
+    <string name="settings_section_notifications_subtitle">התראות על התקדמות ושגיאות</string>
+    <string name="settings_section_notifications_title">התראות</string>
+    <string name="settings_section_permissions_subtitle">גישה למדיה והתראות</string>
+    <string name="settings_section_permissions_title">הרשאות</string>
+    <string name="settings_section_playback_subtitle">הזרמה ושמע ברקע</string>
+    <string name="settings_section_playback_title">ניגון</string>
+    <string name="settings_section_security_subtitle">נעילת היישום והצפנה</string>
+    <string name="settings_section_security_title">אבטחה</string>
+    <string name="settings_section_storage_subtitle">מטמון וריקון אוטומטי של סל המחזור</string>
+    <string name="settings_section_storage_title">שמירה</string>
+    <string name="settings_group_privacy">פרטיות</string>
+    <string name="settings_block_screenshots">חסימת צילומי מסך</string>
+    <string name="settings_hides_app_screenshots_screen">הסתרת התוכן בצילומי מסך, בהקלטות ובתצוגת היישומים האחרונים</string>
+    <string name="about_version">גרסה %1$s</string>
+    <string name="language_system">לפי שפת המכשיר</string>
+    <string name="settings_language">שפה</string>
+    <string name="settings_theme_color">צבע ערכת הנושא</string>
+    <string name="settings_color_style">סגנון הצבעים</string>
+    <string name="settings_color_style_system">לפי צבעי המערכת</string>
+    <string name="settings_group_style">סגנון</string>
+    <string name="settings_theme">ערכת נושא</string>
+    <string name="theme_system">לפי המערכת</string>
+    <string name="theme_dark">כהה</string>
+    <string name="theme_light">בהירה</string>
+    <string name="settings_pure_black">שחור מוחלט</string>
+    <string name="settings_pure_black_summary">רקע שחור במצב כהה</string>
+    <string name="settings_liquid_glass">אפקט זכוכית</string>
+    <string name="settings_liquid_glass_summary">שקיפות וטשטוש של הרקע בסרגלים ובחלונות</string>
+    <string name="settings_liquid_glass_battery_saver">כיבוי בחיסכון בסוללה</string>
+    <string name="settings_liquid_glass_battery_saver_summary">כיבוי אפקט הזכוכית במצב חיסכון בסוללה</string>
+    <string name="settings_group_layout">פריסה</string>
+    <string name="settings_grid_view">תצוגת רשת בקבצים</string>
+    <string name="settings_grid_columns">מספר העמודות בקבצים</string>
+    <string name="settings_gallery_grid_view">תצוגת רשת בגלריה</string>
+    <string name="settings_gallery_grid_columns">מספר העמודות בגלריה</string>
+    <string name="settings_compact_layout">תצוגה צפופה</string>
+    <string name="settings_tighter_list_rows_without">צמצום המרווח בין שורות ברשימה</string>
+    <string name="settings_group_content">תוכן</string>
+    <string name="settings_link_previews">תצוגה מקדימה של קישורים</string>
+    <string name="settings_link_previews_subtitle">טלגרם טוענת את הכותרת והתמונה של קישורים שמורים</string>
+    <string name="settings_recent_files">קבצים אחרונים</string>
+    <string name="settings_recent_files_subtitle">הצגת קבצים שנוספו לאחרונה במסך הבית</string>
+    <string name="settings_hidden_shortcut">קיצור דרך לקבצים מוסתרים</string>
+    <string name="settings_shows_hidden_collection_home">הצגת אוסף הקבצים המוסתרים במסך הבית</string>
+    <string name="settings_archived_shortcut">קיצור דרך לארכיון</string>
+    <string name="settings_shows_archived_collection_home">הצגת הארכיון במסך הבית</string>
+    <string name="settings_stream_downloading">הזרמה בזמן ההורדה</string>
+    <string name="settings_play_videos_load_instead">ניגון סרטונים תוך כדי טעינה</string>
+    <string name="settings_background_playback">ניגון ברקע</string>
+    <string name="settings_resume_playback">המשך הניגון</string>
+    <string name="settings_resume_playback_summary">המשך מהנקודה שבה הניגון נעצר</string>
+    <string-array name="theme_labels">
+        <item>בהירה</item>
+        <item>כהה</item>
+        <item>לפי המערכת</item>
+    </string-array>
+    <string-array name="language_labels">
+        <item>לפי שפת המכשיר</item>
+        <item>English</item>
+        <item>Русский</item>
+        <item>Português (Brasil)</item>
+        <item>简体中文</item>
+        <item>Español</item>
+        <item>Bahasa Indonesia</item>
+        <item>Italiano</item>
+    </string-array>
+    <string name="lock_prompt_title">פתיחת W2T</string>
+    <string name="lock_screen_title">W2T נעולה</string>
+    <string name="lock_unlock">פתיחה</string>
+    <string name="home_lock_app">נעילה עכשיו</string>
+    <string name="settings_app_lock">נעילת היישום</string>
+    <string name="settings_auto_lock">נעילה אוטומטית</string>
+    <string name="settings_block_screenshots_app_lock">החסימה פעילה בזמן נעילת היישום</string>
+    <string name="settings_require_fingerprint_screen_lock">פתיחה באמצעות טביעת אצבע או קוד המכשיר</string>
+    <string-array name="lock_timeout_labels">
+        <item>מייד</item>
+        <item>לאחר דקה</item>
+        <item>לאחר 5 דקות</item>
+        <item>לאחר 10 דקות</item>
+        <item>לאחר 15 דקות</item>
+        <item>לאחר 30 דקות</item>
+    </string-array>
+    <string-array name="theme_color_labels">
+        <item>מערכת</item>
+        <item>כחול</item>
+        <item>טורקיז</item>
+        <item>ירוק</item>
+        <item>צהוב</item>
+        <item>כתום</item>
+        <item>אדום</item>
+        <item>ורוד</item>
+        <item>סגול</item>
+        <item>אינדיגו</item>
+        <item>חום</item>
+    </string-array>
+    <string-array name="theme_style_labels">
+        <item>רך</item>
+        <item>חי</item>
+        <item>מודגש</item>
+        <item>ניטרלי</item>
+        <item>מונוכרומטי</item>
+        <item>נאמן למקור</item>
+        <item>מותאם לתוכן</item>
+        <item>קשת</item>
+        <item>צבעוני</item>
+    </string-array>
+    <string name="w_device_theme">Material You · צבעי המכשיר</string>
+</resources>

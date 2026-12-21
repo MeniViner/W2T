@@ -1,0 +1,23 @@
+<resources>
+    <string name="cp_source">קבצים שנבחרו · %1$d</string>
+    <string name="cp_files">קבצים מצורפים · %1$d</string>
+    <string name="cp_date_order">סדר התאריך בקובץ הייצוא</string>
+    <string name="cp_zone">לדוגמה Asia/Jerusalem</string>
+    <string name="cp_guide">איך מייצאים שיחה</string>
+    <string name="cp_library_search">חיפוש שיחה</string>
+    <string name="cp_selection">בחירת קבצים זמינים</string>
+    <string name="cp_summary">%1$d מתוך %2$d · %3$s</string>
+    <string name="cp_blocked">טקסט או מדיה לא זמינה · %1$d</string>
+    <string name="cp_undated">עותקים ללא תאריך הודעה · %1$d</string>
+    <string name="cp_tip">בחרו הודעות או תמליל</string>
+    <string name="cp_location">יעד השמירה</string>
+    <string name="cp_organization">ארגון העותקים</string>
+    <string name="cp_duplicates">קבצים קיימים</string>
+    <string name="cp_more">פעולות נוספות</string>
+    <string name="cp_results">הודעות מתאימות · %1$d</string>
+    <string name="cp_selected">נבחר</string>
+    <string name="cp_active">סינון פעיל</string>
+    <string name="cp_show_more">קריאת ההודעה המלאה</string>
+    <string name="cp_less">צמצום</string>
+    <string name="cp_unavailable">מדיה לא זמינה · %1$d</string>
+</resources>

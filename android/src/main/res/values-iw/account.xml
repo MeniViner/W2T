@@ -1,0 +1,19 @@
+<resources>
+    <string name="account_offline">מצב מקומי</string>
+    <string name="account_connect">חיבור לטלגרם</string>
+    <string name="account_resume">המשך החיבור</string>
+    <string name="account_paused">החיבור מושהה</string>
+    <string name="account_locked">פרטי החיבור אינם תקינים. יש להתחבר מחדש.</string>
+    <string name="account_failed">החיבור נכשל. נסו שוב.</string>
+    <string name="account_connected">יש חיבור לטלגרם</string>
+    <string name="account_pause">השהיית החיבור</string>
+    <string name="account_logout">התנתקות מטלגרם</string>
+    <string name="account_forget">הסרת פרטי החיבור מהמכשיר</string>
+    <string name="account_closing">סגירת החיבור…</string>
+    <string name="account_confirm_logout">להתנתק מטלגרם? השיחות והקבצים יישארו במכשיר.</string>
+    <string name="account_confirm_forget">למחוק את פרטי החיבור מהמכשיר? החיבור בטלגרם יישאר פעיל.</string>
+    <string name="account_lock_unavailable">כדי לנעול את W2T צריך להגדיר תחילה נעילת מסך מאובטחת במכשיר.</string>
+    <string name="account_proxy">שרת מתווך</string>
+    <string name="account_proxy_error">לא ניתן לשמור או לפתוח את הגדרות השרת.</string>
+    <string name="account_proxy_init">החיבור הראשוני עשוי להיות ישיר.</string>
+</resources>

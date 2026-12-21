@@ -1,0 +1,26 @@
+*.iml
+.gradle
+/local.properties
+.idea/
+.DS_Store
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin
+
+# Local credentials and private chat exports
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.session
+*.zip
+_chat.txt
+google-services.json
+*signing.properties
+*service-account*.json

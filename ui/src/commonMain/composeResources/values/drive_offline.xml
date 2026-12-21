@@ -1,0 +1,14 @@
+<resources>
+    <string name="drive_pin_on">Pinned for offline use</string>
+    <string name="drive_pin_off">Unpinned. Files remain on this device.</string>
+    <string name="drive_pin_parent">A pinned parent folder still protects these files.</string>
+    <string name="drive_pin_missing">A local copy is missing. No pins changed.</string>
+    <string name="drive_cache_title">Temporary copies</string>
+    <string name="drive_cache_check">Checking temporary copies…</string>
+    <string name="drive_cache_protected">This file is pinned or used by another copy. Nothing was removed.</string>
+    <string name="drive_cache_none">No duplicate import cache found. Your file stays on this device.</string>
+    <string name="drive_cache_body">Clear %2$s of temporary import data for %1$s? Only identical cache copies will be removed. The file remains available on this device.</string>
+    <string name="drive_cache_clear">Clear temporary copies</string>
+    <string name="drive_cache_done">Cleared %1$s of temporary data</string>
+    <string name="drive_cache_changed">The copy could not be verified. Nothing was removed.</string>
+</resources>

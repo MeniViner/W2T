@@ -1,0 +1,36 @@
+<resources>
+    <string name="cloud_drive_title">W2T drive</string>
+    <string name="cloud_drive_find">Look for a drive</string>
+    <string name="cloud_drive_create">Enable media backup</string>
+    <string name="cloud_drive_unlock">Unlock media backup</string>
+    <string name="cloud_drive_ambiguous">Multiple matching channels found. No channel was selected.</string>
+    <string name="cloud_drive_denied">Private ownership could not be verified.</string>
+    <string name="cloud_drive_upload">Back up a file</string>
+    <string name="cloud_drive_refresh">Refresh file list</string>
+    <string name="cloud_drive_lock">Lock backup</string>
+    <string name="cloud_drive_recent">Choose a recent file</string>
+    <string name="cloud_drive_empty">No local files</string>
+    <string name="cloud_drive_chats">Saved chats</string>
+    <string name="cloud_drive_backup">Back up chats</string>
+    <string name="cloud_drive_restore">Restore chats</string>
+    <string name="cloud_drive_files">Files in the cloud</string>
+    <string name="cloud_drive_no_remote">No files yet</string>
+    <string name="cloud_drive_download">Download to Files</string>
+    <string name="cloud_drive_more">Show more</string>
+    <string name="cloud_drive_confirm_create">Media from existing and new imports will be backed up in a private Telegram channel. The password cannot be reset.</string>
+    <string name="cloud_drive_confirm_backup">Back up all saved chats and media. Keep the same chat password for future backups and recovery.</string>
+    <string name="cloud_drive_confirm_restore">Restored chats will be added to your library.</string>
+    <string name="cloud_drive_repeat">Repeat passphrase</string>
+    <string name="cloud_drive_password">Passphrase (12+ characters)</string>
+    <string name="cloud_drive_error">Check your connection and password.</string>
+    <string name="cloud_drive_paused">Transfers paused. Check the drive before resuming.</string>
+    <string name="cloud_drive_queued">Queued</string>
+    <string name="cloud_drive_unchanged">Already up to date.</string>
+    <string name="cloud_drive_restored">Chats restored</string>
+    <string name="cloud_drive_backed_up">Chat backup completed.</string>
+    <string name="cloud_switch">Switch drive</string>
+    <string name="cloud_name">Drive name</string>
+    <string name="cloud_scope">Leave blank for the main drive. Use A–Z, numbers or hyphens. Telegram can see the name.</string>
+    <string name="cloud_play">Play</string>
+    <string name="cloud_play_failed">Playback stopped. Check access and try again.</string>
+</resources>

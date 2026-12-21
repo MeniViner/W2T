@@ -1,0 +1,13 @@
+<resources>
+    <string name="identity_title">האם זו אותה שיחה?</string>
+    <string name="identity_body">כבר קיימת שיחה דומה. מיזוג מוסיף רק את ההודעות והקבצים החסרים. שום דבר לא נמחק.</string>
+    <string name="identity_existing">שיחה קיימת</string>
+    <string name="identity_incoming">הייצוא הנכנס</string>
+    <string name="identity_merge">מיזוג לשיחה הזאת</string>
+    <string name="identity_new">יצירת שיחה חדשה</string>
+    <string name="identity_participants">משתתפים</string>
+    <string name="identity_dates">טווח תאריכים</string>
+    <string name="identity_overlap">חפיפה מזוהה · %1$d הודעות</string>
+    <string name="identity_additions">כ־%1$d הודעות חדשות</string>
+    <string name="identity_unreliable">אי אפשר לקבוע את החפיפה בביטחון, ולכן המיזוג אינו זמין לשיחה הזאת.</string>
+</resources>

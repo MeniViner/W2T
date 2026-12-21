@@ -1,0 +1,16 @@
+<resources>
+    <string name="common_make_available_offline">הצמדה לשימוש ללא רשת</string>
+    <string name="common_remove_from_offline">ביטול הצמדה</string>
+    <string name="drive_pin_on">הפריטים הוצמדו לשימוש ללא רשת</string>
+    <string name="drive_pin_off">ההצמדה בוטלה. הקבצים נשארו במכשיר.</string>
+    <string name="drive_pin_parent">תיקיית האב מוצמדת ועדיין מגינה על הקבצים.</string>
+    <string name="drive_pin_missing">חסר עותק מקומי. ההצמדות לא השתנו.</string>
+    <string name="drive_cache_title">עותקים זמניים</string>
+    <string name="drive_cache_check">בודקים עותקים זמניים…</string>
+    <string name="drive_cache_protected">הקובץ מוצמד או משמש עותק נוסף. שום דבר לא נמחק.</string>
+    <string name="drive_cache_none">לא נמצאו עותקי ייבוא זמניים זהים. הקובץ נשאר במכשיר.</string>
+    <string name="drive_cache_body">למחוק עותקים זמניים של %1$s בגודל %2$s? רק עותקי ייבוא זהים יימחקו. הקובץ יישאר זמין במכשיר.</string>
+    <string name="drive_cache_clear">מחיקת עותקים זמניים</string>
+    <string name="drive_cache_done">התפנו %1$s מנתונים זמניים</string>
+    <string name="drive_cache_changed">לא ניתן היה לאמת את העותק. שום דבר לא נמחק.</string>
+</resources>

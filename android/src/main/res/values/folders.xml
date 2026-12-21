@@ -1,0 +1,27 @@
+<resources>
+    <string name="folder_heading">Folder backup</string>
+    <string name="folder_settings">Device folder</string>
+    <string name="folder_off">Off</string>
+    <string name="folder_busy">Checking files · %1$d uploads complete</string>
+    <string name="folder_done">Check complete · %1$d new uploads</string>
+    <string name="folder_review">Backup stopped. Check Transfers.</string>
+    <string name="folder_waiting">Waiting</string>
+    <string name="folder_cancel">Stop this check</string>
+    <string name="folder_pick">Choose a local folder</string>
+    <string name="folder_limit">Up to 5,000 items. Excludes hidden files, protected folders, TXT, ZIP and W2T.</string>
+    <string name="folder_hourly">Check hourly</string>
+    <string name="folder_scope">While the app is running and the drive is unlocked</string>
+    <string name="folder_wifi">Wi-Fi only</string>
+    <string name="folder_metered">Allow metered connections</string>
+    <string name="folder_charging">Only while charging</string>
+    <string name="folder_small">Skip files larger than 100 MiB</string>
+    <string name="folder_exclude">Exclude names or patterns</string>
+    <string name="folder_example">*.tmp, Private, Photos/**/raw</string>
+    <string name="folder_preview">Review backup</string>
+    <string name="folder_once">Once</string>
+    <string name="folder_recurring">Hourly</string>
+    <string name="folder_confirm">%1$d files (%2$s) · %3$d skipped · %4$s. Local copy and encrypted Telegram backup.</string>
+    <string name="folder_run">Save and back up</string>
+    <string name="folder_remove">Stop monitoring</string>
+    <string name="folder_remove_info">Remove this folder rule? Existing local and cloud copies stay in place.</string>
+</resources>

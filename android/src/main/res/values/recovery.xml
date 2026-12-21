@@ -1,0 +1,28 @@
+<resources>
+    <string name="recovery_title">Local encrypted backup</string>
+    <string name="recovery_export">Back up</string>
+    <string name="recovery_import">Restore</string>
+    <string name="recovery_export_note">All saved chats and attachments in one encrypted file.</string>
+    <string name="recovery_import_note">Restore from a W2T file</string>
+    <string name="recovery_warning">At least 12 characters. The password cannot be reset.</string>
+    <string name="recovery_password">Passphrase</string>
+    <string name="recovery_confirm">Repeat passphrase</string>
+    <string name="recovery_choose">Choose file and preview</string>
+    <string name="recovery_create">Choose destination and back up</string>
+    <string name="recovery_verified">Backup saved and verified</string>
+    <string name="recovery_error">Cannot verify the backup. Check the passphrase, file, permissions and free space.</string>
+    <string name="recovery_write_error">Backup not verified. Check the library, local destination and space. The chosen file may be incomplete.</string>
+    <string name="recovery_stopped">Stopped. Any unfinished output file should not be used.</string>
+    <string name="recovery_progress">Processing · %1$d KiB transferred</string>
+    <string name="recovery_counts">New %1$d · Identical %2$d · Separate %3$d</string>
+    <string name="recovery_merge_note">Add to library? You can undo before leaving this screen.</string>
+    <string name="recovery_merge">Add to library</string>
+    <string name="recovery_added">Versions added to the library.</string>
+    <string name="recovery_conflict">Separate version</string>
+    <string name="recovery_undo">Undo restore</string>
+    <string name="recovery_undo_note">Remove only the versions added by this restore? The backup file will stay intact.</string>
+    <string name="recovery_undone">Restore undone.</string>
+    <string name="recovery_merge_error">The library update could not be completed. Check the current versions before retrying.</string>
+    <string name="recovery_mismatch">The passphrases do not match.</string>
+    <string name="recovery_merged_counts">Added %1$d · Skipped %2$d · Separate versions %3$d</string>
+</resources>

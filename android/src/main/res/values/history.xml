@@ -1,0 +1,20 @@
+<resources>
+    <string name="history_saved">Saved</string>
+    <string name="history_skipped">Skipped</string>
+    <string name="history_replaced">Replaced</string>
+    <string name="history_failed">Failed</string>
+    <string name="history_protected">Replacement refused</string>
+    <string name="history_verified">Verified</string>
+    <string name="history_unknown">Unverified</string>
+    <string name="history_undated">No message date</string>
+    <string name="history_older">Older save</string>
+    <string name="history_newer">Newer save</string>
+    <string name="history_next">Next page</string>
+    <string name="history_prev">Previous page</string>
+    <string name="history_confirm">Permanently delete %1$s from Downloads? The original import will stay on this device.</string>
+    <string name="history_open_error">File unavailable or no viewer installed</string>
+    <string name="history_ledger_error">The file was deleted, but the history update failed.</string>
+    <string name="history_counts">%1$d of %2$d results</string>
+    <string name="history_check">%1$s · %2$s</string>
+    <string name="history_retained">The previous copy was kept.</string>
+</resources>

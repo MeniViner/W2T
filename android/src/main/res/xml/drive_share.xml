@@ -1,0 +1,4 @@
+<paths>
+    <files-path name="local_drive" path="drive/payloads/" />
+    <cache-path name="clipboard" path="clipboard/" />
+</paths>

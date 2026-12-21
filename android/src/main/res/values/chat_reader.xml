@@ -1,0 +1,4 @@
+<resources>
+    <string name="reader_export">Export · %1$d</string>
+    <string name="reader_hidden">Hidden selections included · %1$d</string>
+</resources>

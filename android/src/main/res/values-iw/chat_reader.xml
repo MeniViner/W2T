@@ -1,0 +1,4 @@
+<resources>
+    <string name="reader_export">ייצוא · %1$d</string>
+    <string name="reader_hidden">בחירות מוסתרות שייכללו בייצוא · %1$d</string>
+</resources>
