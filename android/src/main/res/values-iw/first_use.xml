@@ -1,0 +1,13 @@
+<resources>
+    <string name="a_not_connected">טלגרם לא מחובר. אפשר לייבא עכשיו ולחבר גיבוי בהמשך.</string>
+    <string name="a_connecting">מתחברים לטלגרם…</string>
+    <string name="a_pending">כדי להמשיך, יש להשלים את הכניסה לטלגרם.</string>
+    <string name="a_resume">המשך הכניסה לטלגרם</string>
+    <string name="a_check_archive">בודקים את הארכיון…</string>
+    <string name="a_backup_waiting">הגיבוי ממתין לרשת מתאימה. אפשר להמשיך לייבא שיחות.</string>
+    <string name="a_network">כדי להמשיך בכניסה לטלגרם, יש להתחבר לאינטרנט.</string>
+    <string name="a_updates">גרסאות ועדכונים</string>
+    <string name="a_licenses">רישיונות וקרדיטים</string>
+    <string name="a_policy">טקסט השיחות מוצפן בגיבוי לטלגרם. מי שיש לו גישה לערוץ יכול לראות מדיה שאינה מוגנת.</string>
+    <string name="a_link_failed">לא נמצא דפדפן שיכול לפתוח את הקישור.</string>
+</resources>

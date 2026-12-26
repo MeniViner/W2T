@@ -22,7 +22,7 @@
     <string name="w_discardbody">התמליל והקבצים הזמניים יוסרו. הקבצים המקוריים והעותקים שנשמרו לא ישתנו.</string>
     <string name="w_keepbody">לשמור את השיחה והקבצים המצורפים בגרסה מקומית נפרדת?</string>
     <string name="w_remove">הסרה מהספרייה</string>
-    <string name="w_removebody">להסיר את הגרסה המקומית הזאת ואת הקבצים המצורפים אליה? קבצים שיוצאו למכשיר יישארו.</string>
+    <string name="w_removebody">להעביר את השיחה לאשפה במכשיר הזה?</string>
     <string name="w_filters">חיפוש וסינון</string>
     <string name="w_media">מדיה</string>
     <string name="w_all">הכול</string>
@@ -83,4 +83,8 @@
     <string name="w_temporary">תצוגה זמנית · יש לשמור כדי לקרוא בהמשך</string>
     <string name="w_notify">אפשרו התראות כדי לעקוב אחרי הייצוא ברקע.</string>
     <string name="w_folder_open">פתיחת תיקיית היעד</string>
+    <string name="w_chat_trash">אשפה במכשיר</string>
+    <string name="w_chat_restore">שחזור</string>
+    <string name="w_chat_removed">השיחה הוסרה. כדי לקרוא אותה שוב, אפשר לשחזר אותה מהאשפה אם היא זמינה.</string>
+    <string name="w_chat_move_to_trash">העברה לאשפה</string>
 </resources>

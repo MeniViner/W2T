@@ -10,7 +10,8 @@ import java.util.zip.CRC32
 import w2t.chat.ChatMessage
 import w2t.chat.Transcript
 
-private const val MAX_SOURCE_BYTES = 16L * 1024 * 1024
+// Intake stays capped at 16 MiB by StreamImport. Merged and restored histories can be larger.
+internal const val MAX_SOURCE_BYTES = 64L * 1024 * 1024
 private const val MAX_ROW_BYTES = 1024 * 1024
 private const val PAGE_BYTES = 192 * 1024
 private const val PAGE_ROWS = 128

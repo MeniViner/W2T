@@ -1,0 +1,16 @@
+<resources>
+    <string name="reader_photo">Photo</string>
+    <string name="reader_video">Video</string>
+    <string name="reader_sticker">Sticker</string>
+    <string name="reader_seek">Playback position</string>
+    <string name="reader_shared">%1$d shared files will stay available in other chats.</string>
+    <string name="reader_scope_error">Could not check shared files. Reopen this chat and try again.</string>
+    <string name="reader_pin_progress">Kept offline · %1$d of %2$d</string>
+    <string name="reader_space">Space needed · %1$s</string>
+    <string name="reader_resume">Resume keeping files offline</string>
+    <string name="reader_select">Select message</string>
+    <string name="reader_deselect">Deselect message</string>
+    <string name="reader_range">Choose an end date on or after the start date.</string>
+    <string name="reader_cloud_missing">Unavailable in the cloud</string>
+    <string name="reader_incomplete">Offline copy incomplete. Resume or cancel from the menu.</string>
+</resources>

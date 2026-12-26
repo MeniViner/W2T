@@ -18,13 +18,22 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
-    Text(
-        text = when (val bucket = Formatters.dayBucket(dayStartMillis)) {
+    DayHeaderRow(
+        label = when (val bucket = Formatters.dayBucket(dayStartMillis)) {
             DayBucket.Today -> stringResource(Res.string.date_today)
             DayBucket.Yesterday -> stringResource(Res.string.date_yesterday)
             is DayBucket.DaysAgo -> stringResource(Res.string.date_days_ago, bucket.days)
             is DayBucket.Absolute -> bucket.text
         },
+        modifier = modifier
+    )
+}
+
+/** A preformatted civil date when the imported conversation and device use different zones. */
+@Composable
+fun DayHeaderRow(label: String, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier

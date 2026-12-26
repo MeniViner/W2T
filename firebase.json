@@ -1,0 +1,7 @@
+{
+  "firestore": { "database": "(default)", "location": "me-west1", "rules": "firestore.rules" },
+  "emulators": {
+    "firestore": {"host": "127.0.0.1", "port": 18738},
+    "ui": {"enabled": false}
+  }
+}

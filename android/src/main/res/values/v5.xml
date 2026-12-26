@@ -1,0 +1,33 @@
+<resources>
+    <string name="v5_chats">Chats and settings</string>
+    <string name="v5_exit">Sign out</string>
+    <string name="v5_files">File and media backup</string>
+    <string name="v5_manage">Manage Telegram connection</string>
+    <string name="v5_last">Last linked account (disconnected) · %1$s</string>
+    <string name="v5_offline">File backup not checked · Disconnected</string>
+    <string name="v5_found">File backup found</string>
+    <string name="v5_options">Backup options</string>
+    <string name="v5_check">Looking for file backup…</string>
+    <string name="v5_continue">You can keep using the app</string>
+    <string name="v5_unknown">File backup not verified</string>
+    <string name="v5_retry">Search again</string>
+    <string name="v5_licenses">Licenses</string>
+    <string name="v5_apply">Apply</string>
+    <string name="v5_reset">Reset</string>
+    <string name="v5_import">Import chat</string>
+    <string name="v5_file">Choose a file</string>
+    <string name="v5_whatsapp">Open WhatsApp</string>
+    <string name="v5_export">Export a chat there and share it to W2T</string>
+    <string name="v5_unavailable">WhatsApp is unavailable. Choose an exported file.</string>
+    <string name="v5_name">My name for future imports</string>
+    <string name="v5_hint">Only an unambiguous match will be used.</string>
+    <string name="v5_video">Video</string>
+    <string name="v5_gallery">All media</string>
+    <string name="v5_info">File details</string>
+    <plurals name="v5_results">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <string name="v5_haptics">Haptic feedback</string>
+    <string name="v5_haptics_detail">Subtle feedback on selection, filter changes and swipe to dismiss</string>
+</resources>

@@ -23,10 +23,21 @@ sealed interface Discovery {
 interface CloudWire {
     suspend fun account(): Long
     suspend fun discover(account: Long): Discovery
+    suspend fun discoverKnown(drive: CloudDrive): Discovery = discover(drive.account)
     suspend fun create(account: Long, marker: String): CloudDrive
     suspend fun verify(drive: CloudDrive)
     suspend fun remove(drive: CloudDrive, document: RemoteDocument): Unit = error("Deletion unsupported")
     suspend fun documents(drive: CloudDrive): List<RemoteDocument>
+    /** Return only newer documents after proving the frontier still exists, else null for a full scan. */
+    suspend fun documentsAfter(drive: CloudDrive, afterMessageId: Long): List<RemoteDocument>? = null
+    suspend fun thumbnail(drive: CloudDrive, document: RemoteDocument): ByteArray? = null
+    suspend fun independentDownload(
+        drive: CloudDrive, document: RemoteDocument, target: File, progress: (Long, Long) -> Unit
+    ) = download(drive, document, target, progress)
+    suspend fun sendPhotoDocument(
+        drive: CloudDrive, file: File, caption: String, onPending: suspend (Long) -> Unit,
+        progress: (Long, Long) -> Unit
+    ): RemoteDocument = send(drive, file, caption, onPending, progress)
     suspend fun send(
         drive: CloudDrive,
         file: File,

@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="w2t.local.DelayedShareReceiver" android:exported="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:name="w2t.local.QaShareSender" android:exported="true" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <provider android:name="w2t.local.QaShareProvider" android:authorities="${applicationId}.export"
+            android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

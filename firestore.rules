@@ -1,0 +1,77 @@
+// W2T, one authenticated Google UID per /users/{uid} namespace.
+// objects/{sha256}: immutable {kind:string,bytes:int} describing verified transcript or index data.
+// objects/{sha256}/parts/{n}: immutable ordered {data:bytes}, 384 KiB maximum. Staged before manifest.
+// heads/{conversationId}: monotonically increasing {generation:int,label:string} for immutable indices.
+// preferences/settings: one bounded portable JSON string. No credentials or media.
+// preferences/telegram: immutable drive scope hash and editable name/handle/last four digits as a hint.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function owner(uid) { return isAuthenticated() && request.auth.uid == uid; }
+    function exact(data, fields) { return data.keys().hasOnly(fields) && data.keys().hasAll(fields); }
+    function digest(value) { return value is string && value.matches('^[0-9a-f]{64}$'); }
+    function validHeader(data) {
+      return exact(data,['kind','bytes']) && data.bytes is int && data.bytes > 0
+        && ((data.kind == 'index-v1' && data.bytes <= 65536)
+          || (data.kind in ['transcript-v1','transcript-v2'] && data.bytes <= 83890176));
+    }
+    function validPart(data) {
+      return exact(data,['data']) && data.data is bytes && data.data.size() > 0 && data.data.size() <= 393216;
+    }
+    function validHead(uid, id, data) {
+      return id.matches('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$') && exact(data,['generation','label'])
+        && data.generation is int && data.generation > 0 && digest(data.label)
+        && getAfter(/databases/$(database)/documents/users/$(uid)/objects/$(data.label)).data.kind == 'index-v1';
+    }
+    function validHint(data) {
+      return exact(data,['scope','name','handle','last4']) && digest(data.scope)
+        && data.name is string && data.name.size() <= 120
+        && data.handle is string && data.handle.matches('^[a-zA-Z0-9_]{0,64}$')
+        && data.last4 is string && data.last4.matches('^([0-9]{4})?$');
+    }
+    function validSettings(data) {
+      return exact(data,['data']) && data.data is string && data.data.size() > 1 && data.data.size() <= 8192;
+    }
+    // Per-conversation selection for "my name". Empty string represents an explicit reset.
+    match /users/{uid}/reader/{id} {
+      allow get, list: if owner(uid);
+      allow create, update: if owner(uid) && id.matches('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$')
+        && exact(request.resource.data, ['self']) && request.resource.data.self is string
+        && request.resource.data.self.size() <= 256;
+    }
+    match /users/{uid} {
+      match /objects/{key} {
+        allow list: if owner(uid);
+        allow get: if owner(uid) && digest(key);
+        allow create: if owner(uid) && digest(key) && validHeader(request.resource.data);
+        match /parts/{number} {
+          allow get: if owner(uid) && digest(key);
+          allow create: if owner(uid) && digest(key) && number.matches('^(0|[1-9][0-9]{0,2})$')
+            && int(number) < 214 && validPart(request.resource.data);
+          allow update: if owner(uid) && digest(key) && validPart(request.resource.data)
+            && request.resource.data == resource.data;
+        }
+      }
+      match /heads/{id} {
+        allow get: if owner(uid);
+        allow create: if owner(uid) && validHead(uid,id,request.resource.data) && request.resource.data.generation == 1;
+        allow update: if owner(uid) && validHead(uid,id,request.resource.data)
+          && request.resource.data.generation == resource.data.generation + 1
+          && request.resource.data.label != resource.data.label;
+      }
+      match /preferences/telegram {
+        allow get: if owner(uid);
+        allow create: if owner(uid) && validHint(request.resource.data);
+        allow update: if owner(uid) && validHint(request.resource.data) && request.resource.data.scope == resource.data.scope;
+      }
+      match /preferences/settings {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && validSettings(request.resource.data);
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="W2T QA" xmlns:tools="http://schemas.android.com/tools" tools:replace="android:label">
+        <activity android:name="androidx.compose.ui.tooling.PreviewActivity" tools:node="remove"/>
     </application>
     <uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="android.permission.INTERNET" tools:node="remove"/>
     <uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
+    <uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
 </manifest>

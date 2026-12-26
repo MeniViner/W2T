@@ -1,0 +1,10 @@
+<resources>
+    <string name="rc_files_stale">Cloud totals may be out of date. Refresh after the next backup.</string>
+    <string name="rc_files_any">Any protection</string>
+    <string name="rc_files_plain">No W2T encryption</string>
+    <string name="rc_files_undated">Date unknown</string>
+    <string name="rc_files_free">Free up space</string>
+    <string name="rc_files_confirm">Remove up to %1$d local copies from %2$d selected items? W2T will recheck each backup before removal. You could free up to %3$s. Downloading again requires access to the Telegram backup.</string>
+    <string name="rc_files_freed">Removed local copies totaling %1$s</string>
+    <string name="rc_files_chat">Filter by chat</string>
+</resources>

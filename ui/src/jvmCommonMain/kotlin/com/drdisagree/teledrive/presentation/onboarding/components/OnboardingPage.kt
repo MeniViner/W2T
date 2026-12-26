@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.onboarding.components
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -21,15 +22,19 @@ internal fun OnboardingPage(
     description: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val compact = LocalAccountForm.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_PADDING, vertical = PAGE_VERTICAL_PADDING)
+            .padding(horizontal = if (compact) 20.dp else PAGE_PADDING,
+                vertical = if (compact) 8.dp else PAGE_VERTICAL_PADDING)
     ) {
-        HeroShape(icon = icon, iconPainter = iconPainter)
-        Spacer(Modifier.height(24.dp))
+        if (!compact) {
+            HeroShape(icon = icon, iconPainter = iconPainter)
+            Spacer(Modifier.height(24.dp))
+        }
         StepTitle(title = title, description = description)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(if (compact) 14.dp else 28.dp))
         content()
     }
 }

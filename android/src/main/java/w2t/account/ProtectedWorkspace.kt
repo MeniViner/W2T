@@ -9,7 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -76,7 +76,7 @@ private class Challenge(val denied: (String?) -> Unit, val confirmed: () -> Unit
 @Suppress("DEPRECATION")
 @Composable
 private fun rememberStrictGate(verified: () -> Unit): DeviceOwnerGate {
-    val host = LocalContext.current as? FragmentActivity
+    val host = LocalActivity.current as? FragmentActivity
     val unavailable = stringResource(R.string.account_lock_unavailable)
     var active by remember { mutableStateOf<Challenge?>(null) }
     val onVerified by rememberUpdatedState(verified)

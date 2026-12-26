@@ -2,6 +2,10 @@ package w2t.local
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.core.DataMigration
+import androidx.datastore.preferences.core.Preferences
+import com.drdisagree.teledrive.data.local.preferences.PreferenceKeys
+import com.drdisagree.teledrive.domain.model.AppLanguage
 import com.drdisagree.teledrive.core.crypto.CredentialCipher
 import com.drdisagree.teledrive.core.permissions.AndroidPermissionChecker
 import com.drdisagree.teledrive.core.permissions.AppPermission
@@ -16,7 +20,29 @@ import kotlinx.coroutines.flow.map
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-private val Context.localPreferences by preferencesDataStore(name = "w2t_local")
+// Pick the first language exactly once. Keep an explicit System selection, existing
+// installs and the Android 13+ per-app locale intact across upgrades and restarts.
+internal fun initialLanguage(first: Long, updated: Long, existing: String?): String =
+    existing ?: if (first == updated) AppLanguage.HEBREW.code else AppLanguage.SYSTEM.code
+
+private val Context.localPreferences by preferencesDataStore(
+    name = "w2t_local",
+    produceMigrations = { context ->
+        listOf(object : DataMigration<Preferences> {
+            override suspend fun shouldMigrate(currentData: Preferences) = currentData[PreferenceKeys.LANGUAGE] == null
+
+            override suspend fun migrate(currentData: Preferences): Preferences {
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                return currentData.toMutablePreferences().apply {
+                    this[PreferenceKeys.LANGUAGE] = initialLanguage(
+                        info.firstInstallTime, info.lastUpdateTime, currentData[PreferenceKeys.LANGUAGE])
+                }
+            }
+
+            override suspend fun cleanUp() = Unit
+        })
+    }
+)
 
 private object NoCredentials : CredentialCipher {
     override fun encrypt(plaintext: ByteArray): Nothing = error("Local mode has no credentials")

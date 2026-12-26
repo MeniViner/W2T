@@ -61,7 +61,11 @@ internal class RecoveryWork(private val context: Context) {
             resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
                 check(it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L)
             } ?: throw IOException()
-            Vault.backup(encrypted, library, password)
+            val local = Library(context)
+            val records = local.records()
+            val directories = records.mapTo(mutableSetOf()) { it.dir.name }
+            Vault.backupSelected(encrypted, library, password, directories)
+            check(local.records().mapTo(mutableSetOf()) { it.dir.name } == directories)
             val expected = MessageDigest.getInstance("SHA-256")
             requireNotNull(resolver.openOutputStream(uri, "w")).use { raw ->
                 Portable.pack(encrypted, DigestOutputStream(raw.buffered(), expected), progress)

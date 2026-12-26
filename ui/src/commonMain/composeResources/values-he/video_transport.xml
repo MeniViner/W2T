@@ -1,0 +1,7 @@
+<resources>
+    <string name="preview_back_10_seconds">חזרה של 10 שניות</string>
+    <string name="preview_forward_10_seconds">דילוג של 10 שניות</string>
+    <string name="player_pause">השהיה</string>
+    <string name="player_play">ניגון</string>
+    <string name="player_replay">ניגון חוזר</string>
+</resources>

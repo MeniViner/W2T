@@ -69,6 +69,19 @@ class LibraryInstrumentedTest {
         source(name) { it.write(transcript.toByteArray()) }
     private fun line(index: Int, sender: String, text: String): String =
         "31/12/2024, 08:%02d - %s: %s".format(index, sender, text)
+    // A cold ViewModel may still be restoring a pending comparison. Receive schedules
+    // the import only after that read completes, so await the actual writer on Main.
+    private suspend fun receiveAndAwaitImport(vm: ChatSession, uri: android.net.Uri) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            check(vm.job == null)
+            vm.receive(listOf(uri))
+            kotlinx.coroutines.withTimeout(15_000) {
+                while (vm.job == null) kotlinx.coroutines.delay(10)
+                checkNotNull(vm.job).join()
+                check(!checkNotNull(vm.job).isCancelled)
+            }
+        }
+
     private fun textsOf(snapshot: Snapshot) = snapshot.messages.map { it.text }
 
     @Test fun importPersistsChatAndCopiesMediaWithoutPreview() = runBlocking {
@@ -85,8 +98,7 @@ class LibraryInstrumentedTest {
         val vm = ChatSession(context.applicationContext as android.app.Application)
         val options = context.getSharedPreferences("chat.import",0)
         options.edit().putBoolean("downloads",true).commit()
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { vm.receive(listOf(uri)) }
-        vm.job!!.join()
+        receiveAndAwaitImport(vm, uri)
         options.edit().remove("downloads").commit()
         assertTrue(vm.current == null)
         kotlinx.coroutines.withTimeout(10000) {
@@ -132,8 +144,16 @@ class LibraryInstrumentedTest {
         try {
             check(!prefs.contains("binding"))
             prefs.edit().putString("binding","synthetic").putString("verified/${saved.conversationId}","other").apply()
-            assertEquals(saved.media,library.openForReading(record).media)
+            assertTrue(runCatching { library.openForReading(record) }.exceptionOrNull() is StaleMergeException)
             prefs.edit().putString("verified/${saved.conversationId}","synthetic").apply()
+            // A legacy media marker alone cannot authorize eviction.
+            assertEquals(saved.media, library.openForReading(record).media)
+            val revision = requireNotNull(library.currentPublicationRevision(saved.conversationId))
+            assertTrue(library.publishVerified(saved.conversationId, saved.hash, "synthetic", revision,
+                "synthetic-label") { true }.committed)
+            assertEquals(saved.media, library.openForReading(record).media)
+            val proof = "readback/synthetic/${saved.digests.single()}"
+            prefs.edit().putString(proof, "raw/1/3/" + "d".repeat(64)).commit()
             val cached = library.openForReading(record)
             val file = cached.media.single()
             assertTrue(file.startsWith(context.cacheDir.canonicalFile))
@@ -153,7 +173,7 @@ class LibraryInstrumentedTest {
             assertArrayEquals(byteArrayOf(1,2,3),refilled.media.single().readBytes())
         } finally {
             library.clearCache(saved.dir)
-            prefs.edit().remove("binding").apply()
+            prefs.edit().remove("binding").remove("readback/synthetic/${saved.digests.single()}").apply()
         }
     }
 
@@ -286,8 +306,7 @@ class LibraryInstrumentedTest {
             }
         }
         val vm = ChatSession(context.applicationContext as android.app.Application)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { vm.receive(listOf(uri)) }
-        vm.job!!.join()
+        receiveAndAwaitImport(vm, uri)
         val review = requireNotNull(vm.review)
         assertNull(vm.current)
         assertTrue(review.staged.dir.exists())
@@ -322,7 +341,9 @@ class LibraryInstrumentedTest {
         assertEquals(pending.title, restored.first.title)
         assertEquals(candidates.map { it.record.conversationId },
             restored.second.map { it.record.conversationId })
-        assertEquals(history.takeLast(2), textsOf(restored.first))
+        assertEquals(history.takeLast(2).joinToString("\n"), restored.first.transcript.readText())
+        assertEquals(listOf("dana-2", "dana-3"), textsOf(restored.first))
+        assertEquals(listOf("Dana", "Dana"), restored.first.messages.map { it.sender })
 
         // Cancellation is a decision and must not be resurrected by a later restart.
         restarted.forgetReview(restored.first)
@@ -398,6 +419,8 @@ class LibraryInstrumentedTest {
         prefs.edit().putString("verified/$dirName", "scope")
             .putBoolean("pending/scope/$dirName", true).commit()
         try {
+            assertFalse(Library(context).records().any { it.dir == dir.canonicalFile })
+            prefs.edit().putString("binding", "scope").commit()
             val record = Library(context).records().single { it.dir == dir.canonicalFile }
             assertEquals(dirName, record.conversationId)
             assertEquals(listOf(title), record.aliases())
@@ -412,7 +435,7 @@ class LibraryInstrumentedTest {
             assertEquals(record.conversationId, again.conversationId)
         } finally {
             dir.deleteRecursively()
-            prefs.edit().remove("verified/$dirName").remove("pending/scope/$dirName").commit()
+            prefs.edit().remove("binding").remove("verified/$dirName").remove("pending/scope/$dirName").commit()
         }
     }
 
@@ -448,6 +471,11 @@ class LibraryInstrumentedTest {
         // Never include unrelated library contents in a test export.
         check(library.records().isEmpty())
         val saved = library.retain(read(archive(30)))
+        val hidden = library.commitNew(readAs(plainText("hidden.txt", line(3, "Dana", "private")),
+            "$title-other"), waitForCloud = false)
+        context.getSharedPreferences("media-sync", 0).edit()
+            .putString("owner/${hidden.conversationId}", "other-account").commit()
+        assertFalse(library.records().any { it.conversationId == hidden.conversationId })
         val backup = source("portable.zip") { }
         val worker = w2t.recovery.RecoveryWork(context)
         val pass = UUID.randomUUID().toString().toCharArray()
@@ -507,7 +535,7 @@ class LibraryInstrumentedTest {
         staged.forEach { it.deleteRecursively() }
         // Titles may be derived from the file name, so match the unique run prefix as well.
         val prefs = context.getSharedPreferences("media-sync", 0)
-        for (record in library.records()) {
+        for (record in library.allRecords()) {
             if (!record.title.startsWith(title) && record.aliases().none { it.startsWith(title) }) continue
             val id = record.conversationId
             record.dir.deleteRecursively()

@@ -1,0 +1,13 @@
+<resources>
+    <string name="a_not_connected">Telegram isn’t connected. Import now and connect for backup later.</string>
+    <string name="a_connecting">Connecting to Telegram…</string>
+    <string name="a_pending">Finish signing in to Telegram to continue.</string>
+    <string name="a_resume">Continue sign-in</string>
+    <string name="a_check_archive">Checking your archive…</string>
+    <string name="a_backup_waiting">Backup is waiting for a suitable network. You can still import chats.</string>
+    <string name="a_network">Connect to the internet to continue signing in.</string>
+    <string name="a_updates">View releases</string>
+    <string name="a_licenses">Licenses and credits</string>
+    <string name="a_policy">Telegram backups encrypt chat text. Anyone with channel access can view unprotected media.</string>
+    <string name="a_link_failed">No browser could open this link.</string>
+</resources>

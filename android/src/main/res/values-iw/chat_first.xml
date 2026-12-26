@@ -17,14 +17,15 @@
     <string name="chat_date_fallback">תאריך לא ידוע</string>
     <string name="chat_code">שגיאה %1$d</string>
     <string name="chat_retry">ניסיון נוסף</string>
-    <string name="backup_ready">המדיה גובתה בטלגרם</string>
+    <string name="backup_ready">השיחה גובתה לטלגרם</string>
     <string name="backup_waiting">נדרש חיבור לטלגרם</string>
     <string name="backup_syncing">מגבה בטלגרם</string>
     <string name="w_connecting">מתחבר לטלגרם</string>
     <string name="w_queued">בתור לגיבוי</string>
     <string name="w_unverified">אין גיבוי מאומת</string>
     <string name="w_auto">גיבוי אוטומטי</string>
-    <string name="w_connect_backup">המדיה תגובה בערוץ פרטי בטלגרם</string>
+    <string name="media_protected">הצפנת הגיבוי פעילה למדיה חדשה</string>
+    <string name="w_connect_backup">עם חיבור החשבון, W2T משתמשת ב־Telegram API לגיבוי אוטומטי של השיחות והמדיה שייבאת. הגיבוי מתבצע בערוץ פרטי בחשבון שלך. מי שיש לו גישה לערוץ יכול לצפות במדיה ללא הגנה של W2T. W2T אינה אפליקציה רשמית של טלגרם.</string>
     <string name="w_choose_name">בחירת השם שלי</string>
     <string name="w_voice">הודעה קולית</string>
     <string name="w_filters_sort">סינון ומיון</string>
@@ -32,4 +33,5 @@
     <string name="w_share_files">שיתוף קבצים</string>
     <string name="backup_file_count">%1$d / %2$d</string>
     <string name="empty_chats">אין עדיין שיחות</string>
+    <string name="w_pending_only">שיחות שממתינות לגיבוי</string>
 </resources>

@@ -1,0 +1,34 @@
+<resources>
+    <string name="v5_chats">שיחות והגדרות</string>
+    <string name="v5_exit">יציאה</string>
+    <string name="v5_files">גיבוי קבצים ומדיה</string>
+    <string name="v5_manage">ניהול חיבור טלגרם</string>
+    <string name="v5_last">החשבון האחרון אינו מחובר · %1$s</string>
+    <string name="v5_offline">גיבוי הקבצים לא נבדק עקב ניתוק</string>
+    <string name="v5_found">גיבוי הקבצים נמצא</string>
+    <string name="v5_options">אפשרויות גיבוי</string>
+    <string name="v5_check">מחפשים את גיבוי הקבצים</string>
+    <string name="v5_continue">אפשר להמשיך להשתמש באפליקציה</string>
+    <string name="v5_unknown">גיבוי הקבצים לא אומת</string>
+    <string name="v5_retry">חיפוש מחדש</string>
+    <string name="v5_licenses">רישיונות</string>
+    <string name="v5_apply">החלה</string>
+    <string name="v5_reset">איפוס</string>
+    <string name="v5_import">ייבוא שיחה</string>
+    <string name="v5_file">בחירת קובץ</string>
+    <string name="v5_whatsapp">פתיחת וואטסאפ</string>
+    <string name="v5_export">יש לייצא משם שיחה ולשתף אותה עם W2T</string>
+    <string name="v5_unavailable">וואטסאפ לא זמינה. אפשר לבחור קובץ שיוצא מראש.</string>
+    <string name="v5_name">השם שלי לייבואים הבאים</string>
+    <string name="v5_hint">רק התאמה יחידה וברורה תשמש לזיהוי.</string>
+    <string name="v5_video">סרטון</string>
+    <string name="v5_gallery">כל המדיה</string>
+    <string name="v5_info">פרטי הקובץ</string>
+    <plurals name="v5_results">
+        <item quantity="one">שיחה אחת</item>
+        <item quantity="two">שתי שיחות</item>
+        <item quantity="other">%1$d שיחות</item>
+    </plurals>
+    <string name="v5_haptics">משוב ברטט</string>
+    <string name="v5_haptics_detail">רטט עדין בבחירה, בשינוי מסננים ובסגירת מדיה בהחלקה</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="rc_video_external">פתיחה באמצעות…</string>
+    <string name="rc_video_loading">מוריד ובודק את הסרטון…</string>
+</resources>

@@ -17,7 +17,7 @@
     <string name="cloud_drive_no_remote">עדיין אין קבצים</string>
     <string name="cloud_drive_download">הורדה לקבצים</string>
     <string name="cloud_drive_more">הצגת עוד</string>
-    <string name="cloud_drive_confirm_create">מדיה מייבואים קיימים וחדשים תגובה בערוץ פרטי בטלגרם. אין אפשרות לאפס את הסיסמה.</string>
+    <string name="cloud_drive_confirm_create">יש להזין את הסיסמה של הגיבוי הזה בטלגרם. אין אפשרות לאפס אותה דרך W2T.</string>
     <string name="cloud_drive_confirm_backup">כל השיחות השמורות והמדיה יגובו בהצפנה. נדרשת אותה סיסמת שיחות לשחזור ולגיבוי הבא.</string>
     <string name="cloud_drive_confirm_restore">השיחות המשוחזרות יתווספו לספרייה.</string>
     <string name="cloud_drive_repeat">אימות הסיסמה</string>
@@ -33,4 +33,9 @@
     <string name="cloud_scope">ריק לכונן הראשי. אותיות באנגלית, ספרות ומקפים בלבד. השם גלוי לטלגרם.</string>
     <string name="cloud_play">ניגון</string>
     <string name="cloud_play_failed">הניגון נעצר. יש לבדוק את הגישה ולנסות שוב.</string>
+    <string name="cloud_drive_recovery_partial">לא ניתן היה לשחזר חלק מהשיחות</string>
+    <string name="reader_match_position">%1$d מתוך %2$d</string>
+    <string name="reader_match_previous">לתוצאה הקודמת</string>
+    <string name="reader_match_next">לתוצאה הבאה</string>
+    <string name="cloud_drive_missing">הארכיון שחובר בעבר לחשבון הזה אינו זמין.</string>
 </resources>

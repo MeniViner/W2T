@@ -1,0 +1,22 @@
+<resources>
+    <string name="details_title">פרטי השיחה</string>
+    <string name="details_manage">ניהול השיחה</string>
+    <string name="details_usage">מדיה במכשיר %1$s · גיבוי מאומת בענן %2$s</string>
+    <string name="details_links">קישורים</string>
+    <string name="details_audio">שמע</string>
+    <string name="details_count">קישורים · %1$d</string>
+    <string name="details_open">פתיחת קישור</string>
+    <string name="details_missing">השיחה השתנתה. יש לפתוח אותה מחדש ברשימת השיחות.</string>
+    <string name="details_empty">אין פריטים בקטגוריה הזו</string>
+    <string name="details_find">הצעת תמונה מטלגרם</string>
+    <string name="details_connect">כדי לראות הצעות, יש לחבר את טלגרם בהגדרות החשבון.</string>
+    <string name="details_replace">החלפת התמונה ב־W2T</string>
+    <string name="details_remove">הסרת התמונה מ־W2T</string>
+    <string name="details_confirm">להשתמש בתמונה הזו?</string>
+    <string name="details_yes">כן</string>
+    <string name="details_later">לא עכשיו</string>
+    <string name="details_no_match">לא נמצא איש קשר מתאים בטלגרם.</string>
+    <string name="details_no_image">אין תמונה זמינה</string>
+    <string name="details_wait">טלגרם ביקשה להמתין. אפשר לנסות שוב בהמשך.</string>
+    <string name="details_unavailable">יש לבדוק את החיבור לטלגרם ולנסות שוב.</string>
+</resources>

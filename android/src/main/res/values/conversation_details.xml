@@ -1,0 +1,22 @@
+<resources>
+    <string name="details_title">Conversation details</string>
+    <string name="details_manage">Manage conversation</string>
+    <string name="details_usage">Media on device %1$s · Verified in cloud %2$s</string>
+    <string name="details_links">Links</string>
+    <string name="details_audio">Audio</string>
+    <string name="details_count">Links · %1$d</string>
+    <string name="details_open">Open link</string>
+    <string name="details_missing">This conversation has changed. Reopen it from Chats.</string>
+    <string name="details_empty">No items in this category</string>
+    <string name="details_find">Find a Telegram photo</string>
+    <string name="details_connect">Connect Telegram in Account to see suggestions.</string>
+    <string name="details_replace">Change Telegram photo in W2T</string>
+    <string name="details_remove">Remove photo from W2T</string>
+    <string name="details_confirm">Use this photo in W2T?</string>
+    <string name="details_yes">Yes</string>
+    <string name="details_later">Not now</string>
+    <string name="details_no_match">No matching Telegram contact found.</string>
+    <string name="details_no_image">No photo available</string>
+    <string name="details_wait">Telegram requested a pause. Try again later.</string>
+    <string name="details_unavailable">Check your Telegram connection and try again.</string>
+</resources>

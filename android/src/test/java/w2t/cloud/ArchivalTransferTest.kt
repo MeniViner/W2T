@@ -22,6 +22,7 @@ import w2t.local.Library
 import w2t.local.Snapshot
 import w2t.local.archivalTarget
 import w2t.local.messageKey
+import w2t.local.pinnedOccurrence
 import w2t.save.ArchiveTimestamp
 import w2t.save.ArchiveTimestampPolicy
 import w2t.save.MediaTimestamps
@@ -230,6 +231,35 @@ class ArchivalTransferTest {
         }
     }
 
+    @Test fun cachedFirstOccurrenceCannotCertifyTheChatOrStarveTheRest() = runBlocking {
+        val photo = File(libraryDir, "photo.jpg").apply { writeText("photo") }
+        val chat = snapshot(listOf(photoMessage("01/03/2018, 10:00", march2018),
+            photoMessage("01/08/2021, 10:00", august2021)), listOf(photo),
+            listOf("Media/photo.jpg"), listOf(fullHash(photo)))
+        val drive = openDrive(FakeCloudWire())
+        val delegate = transportOf(drive)
+        var attempts = 0
+        val transport = object : ArchivalTransport by delegate {
+            override suspend fun checkMedia(digest: String) {
+                if (++attempts == 1) throw w2t.drive.ReadbackUnavailable()
+                delegate.checkMedia(digest)
+            }
+        }
+        val saved = mutableListOf<ArchivalRecord>()
+        try {
+            val failure = runCatching {
+                ArchivalTransfer.syncConversation(chat, false, transport, HostPreparer(prepDir),
+                    { _, _ -> true }, ::stageFile, { _, _ -> false }, { false },
+                    { _, _, rows -> saved.addAll(rows); true }, { _, _ -> error("premature publication") })
+            }.exceptionOrNull()
+            assertTrue(failure is w2t.drive.ReadbackUnavailable)
+            assertEquals(2, attempts)
+            assertEquals(1, saved.size)
+            assertEquals(2, drive.inventory().size)
+        } finally { drive.close() }
+        Unit
+    }
+
     @Test fun scenarioA_sameSourceTwoDistinctMessageDatesUploadVerifyAndRestoreIndependently() = runBlocking {
         val photo = File(libraryDir, "photo.jpg").apply { writeBytes("raw-jpeg-bytes".toByteArray()) }
         val sourceDigest = fullHash(photo)
@@ -336,6 +366,37 @@ class ArchivalTransferTest {
         assertEquals(march2018, chat.messages[0].epochMillis)
         assertEquals(august2021, chat.messages[1].epochMillis)
         drive.close()
+    }
+
+    @Test fun plaintextDoesNotSatisfyProtectedPublication() = runBlocking {
+        val source = File(libraryDir, "photo.jpg").apply { writeText("synthetic") }
+        val digest = fullHash(source)
+        val chat = snapshot(listOf(photoMessage("01/03/2018, 10:00", march2018)),
+            listOf(source), listOf("Media/photo.jpg"), listOf(digest))
+        val wire = FakeCloudWire()
+        val drive = openDrive(wire)
+        drive.syncMedia(source, digest, encrypted = false)
+        val before = wire.sendCount
+        val result = ArchivalTransfer.syncConversation(
+            chat, true, transportOf(drive), HostPreparer(prepDir, captureByDigest = mapOf(digest to feb2018)),
+            { _, _ -> true }, ::stageFile, { _, _ -> false }, { false },
+            { _, _, _ -> error("must not record success") }, { _, _ -> error("must not publish") }
+        )
+        assertFalse(result.complete)
+        assertTrue(result.keepPending)
+        assertEquals(before, wire.sendCount)
+        drive.close()
+    }
+
+    @Test fun staleRowCannotSilentlyResolveCanonicalOccurrence() = runBlocking {
+        val source = File(libraryDir, "photo.jpg").apply { writeText("synthetic") }
+        val chat = snapshot(listOf(photoMessage("01/03/2018, 10:00", march2018)),
+            listOf(source), listOf("Media/photo.jpg"), listOf(fullHash(source)))
+        val result = runCatching {
+            ArchivalTransfer.resolveShare(chat, ShareItem(0, 3), null, HostPreparer(prepDir),
+                { _, _ -> true }, ::stageFile)
+        }
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test fun scenarioC_remoteOnlyIncrementalImportAvoidsHistoricalDownloadAndReupload() = runBlocking {
@@ -476,6 +537,86 @@ class ArchivalTransferTest {
         assertEquals("FAILED", recorded.single().outcome)
         assertEquals("NO_SPACE", recorded.single().failure)
         assertFalse(recorded.single().verified)
+        drive.close()
+    }
+
+    @Test fun incrementalChecksNeedALiveReceiptForTheExactDigest() = runBlocking {
+        val first = File(libraryDir, "first.jpg").apply { writeText("first") }
+        val second = File(libraryDir, "second.jpg").apply { writeText("second") }
+        val hashes = listOf(fullHash(first), fullHash(second))
+        val chat = snapshot(emptyList(), listOf(first, second), listOf(first.name, second.name), hashes)
+        val wire = FakeCloudWire()
+        val drive = openDrive(wire)
+        val receipts = mutableSetOf<String>()
+        val transport = object : ArchivalTransport by transportOf(drive) {
+            override suspend fun verifiedMedia(digest: String) = digest in receipts
+        }
+        suspend fun sync() {
+            val result = ArchivalTransfer.syncConversation(
+                snapshot = chat, encrypted = false, transport = transport, preparer = HostPreparer(prepDir),
+                acceptsTarget = { _, _ -> true }, occurrenceStageFile = ::stageFile,
+                isLocalRemoved = { _, _ -> false }, isRemoteRemoved = { false },
+                recordArchival = { _, _, _ -> true }, verifyRemoteOnly = true,
+                publishVerified = { _, _ -> Library.PublishOutcome(true, true) }
+            )
+            assertTrue(result.complete)
+        }
+        sync()
+        assertEquals(2, wire.downloadCount)
+        assertTrue(first.delete())
+        receipts += hashes
+        sync()
+        assertEquals(2, wire.downloadCount)
+        receipts.remove(hashes.first())
+        sync()
+        assertEquals(3, wire.downloadCount)
+        receipts.clear()
+        sync()
+        assertEquals(5, wire.downloadCount)
+        assertEquals(3, wire.sendCount)
+        drive.close()
+    }
+
+    @Test fun repeatedVideoPicksExactPinnedCopyAndRejectsWrongOrStaleMessage() = runBlocking {
+        val source = File(libraryDir, "clip.mp4").apply { writeText("camera") }
+        val sourceHash = fullHash(source)
+        val messages = listOf(photoMessage("12/03/2018, 14:32", march2018, source.name),
+            photoMessage("01/08/2021, 10:00", august2021, source.name))
+        val first = File(cacheDir, "march.mp4").apply { writeText("march") }
+        val second = File(cacheDir, "august.mp4").apply { writeText("august") }
+        val digests = listOf(fullHash(first), fullHash(second))
+        val occurrences = messages.mapIndexed { i, m ->
+            ArchivalOccurrence(messageKey(m), 0, sourceHash, digests[i], m.epochMillis!!,
+                "MESSAGE", "MINUTE", "Asia/Jerusalem", m.epochMillis, "CORRECTED", true, null, 1)
+        }
+        val chat = snapshot(messages, listOf(source), listOf(source.name), listOf(sourceHash), occurrences = occurrences)
+        assertEquals(digests[0], chat.mediaDigest(0, 0))
+        assertEquals(digests[1], chat.mediaDigest(0, 1))
+        assertEquals(null, chat.mediaDigest(0, 3))
+        assertEquals(source, chat.localVideo(0, 1))
+        source.writeText("march")
+        assertEquals(null, chat.localVideo(0, 1))
+        val pinned = chat.pinnedOccurrence(digests[1])
+        pinned.parentFile!!.mkdirs()
+        second.copyTo(pinned)
+        assertEquals(pinned, chat.localVideo(0, 1))
+        assertEquals(pinned, ArchivalTransfer.resolveShare(chat, ShareItem(0, 1), null, HostPreparer(prepDir),
+            { _, _ -> true }, ::stageFile))
+        assertEquals("march", source.readText())
+        assertEquals(null, chat.localVideo(0, 3))
+        val wire = FakeCloudWire()
+        val drive = openDrive(wire)
+        drive.syncMedia(second, digests[1], encrypted = false)
+        pinned.writeText("corrupt")
+        val staleStage = stageFile(chat, digests[1], source.name)
+        staleStage.parentFile!!.mkdirs()
+        staleStage.writeText("truncated")
+        val repaired = ArchivalTransfer.resolveShare(chat, ShareItem(0, 1), transportOf(drive),
+            HostPreparer(prepDir), { _, _ -> true }, ::stageFile)
+        assertEquals(digests[1], fullHash(repaired))
+        assertEquals("march", source.readText())
+        assertEquals("truncated", staleStage.readText())
+        assertEquals(1, wire.downloadCount)
         drive.close()
     }
 }

@@ -36,6 +36,7 @@ class AccountControllerTest {
     private val calls = mutableListOf<String>()
     private var userId = 20L
     private var failWithWait = false
+    private var wrongCode = false
     private var routeAccepted = false
     private val permits = mutableListOf<() -> Boolean>()
 
@@ -49,7 +50,12 @@ class AccountControllerTest {
             calls.add(method.name)
             when (method.name) {
                 "getAuthState" -> auth
-                "start", "logout" -> Unit
+                "start", "logout", "submitPassword", "resendCode", "submitEmailAddress", "submitEmailCode",
+                "requestQrCodeAuthentication", "restartAuthentication" -> Unit
+                "submitCode" -> if (wrongCode) {
+                    (args.last() as Continuation<*>).resumeWithException(TelegramException(400, "PHONE_CODE_INVALID"))
+                    COROUTINE_SUSPENDED
+                } else Unit
                 "applyProxy", "reconnect" -> check(routeAccepted)
                 "submitPhoneNumber" -> if (failWithWait) {
                     // Throwing from a Java proxy wraps checked exceptions in UndeclaredThrowableException.
@@ -127,6 +133,47 @@ class AccountControllerTest {
         assertFalse(permits.last()())
         assertFalse(vault.exists())
         assertEquals(1, calls.count { it == "logout" })
+    }
+
+    @Test fun newDeviceRequiresApiKeysBeforePhoneCodeAndTwoStepVerification() = runTest {
+        val account = controller()
+        account.connect()
+        account.submitCredentials("0", "invalid")
+        runCurrent()
+        assertEquals(OnboardingStep.API_CREDENTIALS, account.form.value.step)
+        assertNotNull(account.form.value.error)
+        assertTrue(calls.isEmpty())
+        assertFalse(vault.exists())
+
+        account.submitCredentials("42", key.apiHash)
+        runCurrent()
+        assertEquals(OnboardingStep.PHONE, account.form.value.step)
+        account.submitPhone("+10000000000")
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForCode("+10000000000", CodeDeliveryChannel.TELEGRAM_APP, 5, 30)
+        runCurrent()
+        assertEquals(OnboardingStep.CODE, account.form.value.step)
+        assertEquals(5, account.form.value.codeLength)
+        repeat(2) { account.submitCode("00000") }
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForPassword("synthetic")
+        runCurrent()
+        assertEquals(OnboardingStep.PASSWORD, account.form.value.step)
+        assertNull(account.authenticated.value)
+        repeat(2) { account.submitPassword("synthetic") }
+        runCurrent()
+        assertEquals(1, calls.count { it == "submitCode" })
+        assertEquals(1, calls.count { it == "submitPassword" })
+        assertNull(vault.record?.accountId)
+        auth.value = TelegramAuthState.Ready
+        runCurrent()
+        assertEquals(userId, vault.record?.accountId)
+        assertEquals(userId, account.authenticated.value?.user?.id)
+        account.signOut()
+        advanceUntilIdle()
+        assertEquals(Phase.LOCAL, account.phase.value)
+        assertFalse(vault.exists())
+        assertFalse(permits.single()())
     }
 
     @Test fun differentUserCannotReusePersistedBinding() = runTest {
@@ -214,5 +261,76 @@ class AccountControllerTest {
         advanceUntilIdle()
         assertTrue(permits.isEmpty())
         assertEquals(Phase.FAILED, account.phase.value)
+    }
+
+    @Test fun quickEntryRetainsTheActualStepAndNeverRestartsTheClient() = runTest {
+        val account = controller()
+        assertTrue(account.enterLogin())
+        account.submitCredentials("42", key.apiHash)
+        runCurrent()
+        account.requestQr()
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForQrScan("synthetic")
+        runCurrent()
+        repeat(2) { assertTrue(account.enterLogin()) }
+        assertTrue(account.form.value.qrMode)
+        account.cancelQr()
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForPhoneNumber
+        runCurrent()
+        assertFalse(account.form.value.qrMode)
+        auth.value = TelegramAuthState.WaitingForEmailAddress
+        runCurrent()
+        assertEquals(OnboardingStep.EMAIL_ADDRESS, account.form.value.step)
+        account.submitEmail("example@example.invalid")
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForEmailCode("e***@example.invalid", 6)
+        runCurrent()
+        assertTrue(account.enterLogin())
+        assertEquals(OnboardingStep.EMAIL_CODE, account.form.value.step)
+        account.submitEmailCode("123456")
+        runCurrent()
+        auth.value = TelegramAuthState.Ready
+        runCurrent()
+        assertFalse(account.enterLogin())
+        assertEquals(1, calls.count { it == "start" })
+        account.pause()
+        advanceUntilIdle()
+        assertTrue(vault.exists())
+        assertFalse("logout" in calls)
+    }
+
+    @Test fun wrongCodeCanBeCorrectedAndTdlibResendDeadlineSurvivesReentry() = runTest {
+        vault.open(key)
+        val account = controller()
+        assertTrue(account.enterLogin())
+        runCurrent()
+        auth.value = TelegramAuthState.WaitingForCode("+10000000000", CodeDeliveryChannel.SMS, 5, 60)
+        runCurrent()
+        val limit = account.form.value.resendAtMillis
+        assertTrue(limit > System.currentTimeMillis())
+        assertEquals(CodeDeliveryChannel.SMS, account.form.value.codeChannel)
+        wrongCode = true
+        account.submitCode("12345")
+        runCurrent()
+        assertNotNull(account.form.value.error)
+        assertFalse(account.form.value.working)
+        assertTrue(account.enterLogin())
+        assertEquals(limit, account.form.value.resendAtMillis)
+        account.resendCode()
+        runCurrent()
+        assertFalse("resendCode" in calls)
+        auth.value = TelegramAuthState.WaitingForCode("+10000000000", CodeDeliveryChannel.CALL, 5, 0)
+        runCurrent()
+        account.resendCode()
+        runCurrent()
+        assertEquals(1, calls.count { it == "resendCode" })
+        wrongCode = false
+        account.submitCode("00000")
+        runCurrent()
+        assertNull(account.form.value.error)
+        assertEquals(2, calls.count { it == "submitCode" })
+        account.pause()
+        advanceUntilIdle()
     }
 }

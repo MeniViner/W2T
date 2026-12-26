@@ -36,11 +36,11 @@
     <string name="f_confirm_cloud">למחוק לצמיתות %1$d גיבויים מטלגרם לכל השיחות המשתמשות בהם? עותקים מקומיים יישמרו.</string>
     <string name="f_action_failed">הפעולה לא הושלמה</string>
     <string name="f_selected">נבחרו %1$d</string>
-    <string name="f_select_all">בחירת הכול</string>
+    <string name="f_select_all">בחירת כל הקבצים המוצגים</string>
     <string name="f_download">הורדה</string>
     <string name="f_file">קובץ</string>
     <string name="f_unknown">אין חיבור</string>
-    <string name="f_more">עוד</string>
+    <string name="f_more">פעולות נוספות בקבצים</string>
     <string name="f_one">קובץ אחד</string>
     <string name="f_select">בחירה</string>
     <string name="f_backup_now">גיבוי עכשיו</string>
@@ -48,4 +48,12 @@
     <string name="f_upload_secure">להעלות את %1$s בהצפנה?</string>
     <string name="f_local_single">להסיר את הקובץ מ־W2T? העותקים בהורדות ובטלגרם יישמרו. אם אין עותק נוסף הקובץ יאבד.</string>
     <string name="f_cloud_single">למחוק לצמיתות את הגיבוי מטלגרם לכל השיחות שמשתמשות בו? עותקים מקומיים יישמרו.</string>
+    <string name="f_gallery">תמונות וסרטונים</string>
+    <string name="f_stickers">מדבקות</string>
+    <string name="f_gifs">GIF</string>
+    <string name="f_other">קבצים אחרים</string>
+    <string name="f_layout">שינוי תצוגה</string>
+    <string name="f_reclaimable">אפשר לפנות עד %1$s</string>
+    <string name="f_confirm_reclaim">לפנות מקום במכשיר עבור %1$d קבצים? עדיין יהיה אפשר לפתוח אותם דרך טלגרם.</string>
+    <string name="f_jump_to_message">מעבר להודעה</string>
 </resources>

@@ -53,9 +53,13 @@ internal data class ArchivalTarget(
     val outcome: MetadataOutcome
 )
 
-/** True when this attachment slot is the canonical (first linked) occurrence. */
-internal fun Snapshot.isCanonical(attachment: Int, message: Int?): Boolean =
+private fun Snapshot.firstLink(attachment: Int, message: Int?): Boolean =
     message == null || occurrenceRow(attachment, message) == messageByAttachment[attachment]
+
+/** Only inherit stored slot metadata if it still belongs to the first link.
+ * A new preparation replaces the slot for the first link even after a prepend. */
+internal fun Snapshot.isCanonical(attachment: Int, message: Int?): Boolean =
+    firstLink(attachment, message) && compatibleSlot(attachment)
 
 /**
  * The exact archival object recorded for the requested occurrence, or null when the occurrence
@@ -64,7 +68,6 @@ internal fun Snapshot.isCanonical(attachment: Int, message: Int?): Boolean =
  * Legacy records only carry attachment-level arrays; those describe the canonical occurrence.
  */
 internal fun Snapshot.archivalTarget(attachment: Int, message: Int? = null): ArchivalTarget? {
-    val slot = positions.getOrElse(attachment) { attachment }
     val source = sourceDigest(attachment)
     archivable(occurrence(attachment, message))?.let { return it }
     if (!isCanonical(attachment, message)) return null
@@ -189,7 +192,7 @@ internal fun Snapshot.archivalRecord(
         policy = prepared.policy,
         offsetPresent = prepared.selected.offsetPresent,
         slot = positions.getOrElse(attachment) { attachment },
-        canonical = isCanonical(attachment, message)
+        canonical = firstLink(attachment, message)
     )
 }
 
@@ -262,4 +265,13 @@ internal fun pruneOccurrences(
     if (records.isEmpty()) return records
     val keys = messages.mapTo(HashSet()) { messageKey(it) }
     return records.filter { it.key.isEmpty() || it.key in keys }
+}
+
+/** A merge can prepend another occurrence ahead of the former first message. */
+internal fun Snapshot.compatibleSlot(attachment: Int): Boolean {
+    val origin = archivalOrigins.getOrNull(attachment)
+    if (origin != TimestampOrigin.MESSAGE.name) return true
+    val time = archivalTimes.getOrNull(attachment) ?: return true
+    if (matchesSlotDecision(origin, time, messageFor(attachment)?.epochMillis)) return true
+    return occurrence(attachment, null)?.let { it.verified && it.archival == archival.getOrNull(attachment) } == true
 }

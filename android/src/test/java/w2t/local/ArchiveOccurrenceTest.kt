@@ -62,6 +62,17 @@ class ArchiveOccurrenceTest {
     private fun textMessage(time: String, epoch: Long?, text: String) =
         ChatMessage("Dana", text, time, epoch, null)
 
+    @Test fun prependingMarchCannotSelectAugustAsItsLegacyCorrection() {
+        val reordered = snapshot(listOf(
+            photoMessage("1/3/2018, 10:00", march2018),
+            photoMessage("1/8/2021, 10:00", august2021)
+        ), archival = listOf(prepared), archivalTimes = listOf(august2021), archivalOrigins = listOf("MESSAGE"))
+        assertNull(reordered.archivalRequest(0, 0).expected)
+        assertEquals(source, reordered.archivalDigest(0))
+        assertEquals(listOf(march2018, august2021), reordered.downloadItems().map { it.date })
+        assertEquals(prepared, reordered.knownArtifact(0, 1).single().sha256)
+    }
+
     @Test fun everyOccurrenceKeepsItsOwnOriginalMessageTime() {
         val chat = snapshot(listOf(
             photoMessage("1/3/2018, 10:00", march2018),

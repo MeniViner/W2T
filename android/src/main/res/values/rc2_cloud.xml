@@ -1,0 +1,10 @@
+<resources>
+    <string name="rc2_preparing">Preparing backup</string>
+    <string name="rc2_uploading">Uploading media</string>
+    <string name="rc2_verifying">Verifying backup</string>
+    <string name="rc2_assign">Back up signed-out imports?</string>
+    <string name="rc2_local_count">Imported while signed out · %1$d</string>
+    <string name="rc2_assign_detail">You imported %1$d chats after signing out of another account. Link them to the current account and start backing up their messages and media to its Telegram archive? Cancel to keep them on this device only.</string>
+    <string name="rc2_assign_confirm">Link and back up</string>
+    <string name="rc2_readback_limited">Could not verify a separate download. Local copy kept.</string>
+</resources>

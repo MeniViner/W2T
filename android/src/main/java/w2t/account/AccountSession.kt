@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.util.AtomicFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.drdisagree.teledrive.BuildConfig
 import com.drdisagree.teledrive.core.crypto.KeystoreManager
 import com.drdisagree.teledrive.core.telegram.*
@@ -37,17 +38,34 @@ class AccountSession(app: Application) : AndroidViewModel(app) {
     internal val remembered = AtomicFile(File(app.noBackupFilesDir,"media-resume"))
     internal val mediaPrefs = app.getSharedPreferences("media-sync",0)
     init {
+        // Discovery or first channel creation can outlive the foreground Activity. A persisted
+        // marker allows JobScheduler to retry even before the first binding has been committed.
+        if (enabled) viewModelScope.launch {
+            authenticated.collect { current ->
+                if (current != null && !mediaPrefs.getBoolean("locked", false)) {
+                    check(mediaPrefs.edit().putBoolean("resume", true).putLong("activating", current.user.id).commit())
+                }
+            }
+        }
         if (enabled && controller.phase.value == Phase.PAUSED &&
             mediaPrefs.getBoolean("resume",false)) controller.connect()
     }
     fun pause() {
-        mediaPrefs.edit().remove("resume").apply()
         controller.pause()
+        synchronized(mediaPrefs) {
+            check(mediaPrefs.edit().remove("resume").remove("activating").commit())
+        }
     }
     fun signOut() {
-        mediaPrefs.edit().remove("resume").remove("binding").apply()
-        remembered.delete()
+        // Scope is a hint for imports made while signed out. It never authorizes access.
         controller.signOut()
+        synchronized(mediaPrefs) {
+            val scope = mediaPrefs.getString("binding", null)
+            val changes = mediaPrefs.edit().remove("resume").remove("binding").remove("activating")
+            if (scope != null) changes.putString("signed-out-scope", scope)
+            check(changes.commit())
+        }
+        remembered.delete()
     }
     override fun onCleared() { controller.pause() }
 }

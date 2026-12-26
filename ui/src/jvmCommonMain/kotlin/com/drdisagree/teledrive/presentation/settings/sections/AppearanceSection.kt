@@ -98,6 +98,8 @@ import com.drdisagree.teledrive.resources.theme_system
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
+val LocalTouchFeedbackRow = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
 @Composable
 internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresenter) {
     val prefs = state.preferences
@@ -127,7 +129,9 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
 
     val language = com.drdisagree.teledrive.presentation.LocalEffectiveLanguage.current ?: prefs.language
     val languageSettings = com.drdisagree.teledrive.presentation.LocalLanguageSettings.current
-    if (showLanguageDialog) {
+    val languageAtRoot = com.drdisagree.teledrive.presentation.settings.LocalAppLanguageRow.current != null &&
+        com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current != null
+    if (!languageAtRoot && showLanguageDialog) {
         ChoiceDialog(
             title = stringResource(Res.string.settings_language),
             options = listOf(AppLanguage.ENGLISH to stringResource(Res.string.language_english), AppLanguage.HEBREW to stringResource(Res.string.language_hebrew)),
@@ -140,7 +144,7 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
         )
     }
 
-    SettingsGroup(stringResource(Res.string.settings_language)) {
+    if (!languageAtRoot) SettingsGroup(stringResource(Res.string.settings_language)) {
         add {
             SettingsClickRow(
                 icon = Icons.Filled.Language,
@@ -200,7 +204,9 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
             }
         }
     }
+    val feedbackRow = LocalTouchFeedbackRow.current
     SettingsGroup(stringResource(Res.string.settings_group_style)) {
+        if (feedbackRow != null) add { feedbackRow() }
         add {
             SettingsClickRow(
                 icon = Icons.Filled.Brightness6,

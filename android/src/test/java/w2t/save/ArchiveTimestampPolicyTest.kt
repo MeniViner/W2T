@@ -1,5 +1,7 @@
 package w2t.save
 
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -52,6 +54,41 @@ class ArchiveTimestampPolicyTest {
         assertTrue(ArchiveTimestampPolicy.contradicts(capture, capture + day + 1))
         assertTrue(!ArchiveTimestampPolicy.contradicts(capture, capture + 3600_000))
         assertTrue(!ArchiveTimestampPolicy.contradicts(null, capture))
+    }
+
+    @Test fun aMatchingDateDoesNotAuthorizeAnotherPreparedObject() {
+        val selected = ArchiveTimestamp(message, TimestampOrigin.MESSAGE, TimestampPrecision.MINUTE, "UTC", false)
+        val expected = ArchivalDecision("a".repeat(64), message, selected.origin, selected.precision, "UTC")
+        val other = KnownArtifact("b".repeat(64), selected, message, MetadataOutcome.CORRECTED, true)
+        assertTrue(!expected.compatible(other))
+        assertTrue(expected.compatible(other.copy(sha256 = expected.digest)))
+    }
+
+    @Test fun dstGapsFoldsAndInvalidOffsetsNeverInventACaptureInstant() {
+        val zone = ZoneId.of("Asia/Jerusalem")
+        fun date(value: String, offset: String?) = MediaTimestamps.exifDate(zone, now, value, offset, null, null)
+        assertNull(date("2018:03:23 02:30:00", null).instant)
+        val repeated = "2018:10:28 01:30:00"
+        assertNull(date(repeated, null).instant)
+        assertNull(date(repeated, "+25:00").instant)
+        assertNull(date("2018:02:18 09:16:00", "bad").instant)
+        assertEquals(Instant.parse("2018-10-27T22:30:00Z"), date(repeated, "+03:00").instant)
+        assertEquals(Instant.parse("2018-10-27T23:30:00Z"), date(repeated, "+02:00").instant)
+        assertEquals(Instant.parse("2018-02-18T07:16:00Z"), date("2018:02:18 09:16:00", null).instant)
+    }
+
+    @Test fun credibleOriginalWinsConflictsButARewrittenFutureTagFallsBackToTheMessage() {
+        val zone = ZoneId.of("Asia/Jerusalem")
+        val march = Instant.parse("2018-03-18T12:32:00Z").toEpochMilli()
+        val earlier = MediaTimestamps.exifDate(zone, now, "2018:02:18 09:16:00", "+02:00",
+            "2026:04:02 10:00:00", "+03:00")
+        assertTrue(earlier.fromOriginal && earlier.offsetPresent)
+        val feb = Instant.parse("2018-02-18T07:16:00Z").toEpochMilli()
+        assertEquals(feb, ArchiveTimestampPolicy.credibleCapture(earlier.instant?.toEpochMilli(), march, now))
+        val rejected = ArchiveTimestampPolicy.credibleCapture(Instant.parse("2026-04-02T10:00:00Z").toEpochMilli(), march, now)
+        assertNull(rejected)
+        val fallback = ArchiveTimestampPolicy.select(rejected, true, march, TimestampPrecision.MINUTE, zone.id, now)
+        assertEquals(ArchiveTimestamp(march, TimestampOrigin.MESSAGE, TimestampPrecision.MINUTE, zone.id, false), fallback)
     }
 
     @Test fun noReliableDateStaysUnknown() {

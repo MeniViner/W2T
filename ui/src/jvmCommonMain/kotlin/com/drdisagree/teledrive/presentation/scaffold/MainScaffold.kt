@@ -77,9 +77,9 @@ internal fun MainScaffold(
     notificationDestination: String?,
     onDestinationHandled: () -> Unit,
     onUpdateRequested: () -> Unit,
-    driveMissing: Flow<Unit>
+    driveMissing: Flow<Unit>,
+    navController: androidx.navigation.NavHostController = rememberNavController()
 ) {
-    val navController = rememberNavController()
     val destinations = visibleDestinations()
     val tabSwitch = remember { TabSwitch() }
     val backStackEntry by navController.currentBackStackEntryAsState()

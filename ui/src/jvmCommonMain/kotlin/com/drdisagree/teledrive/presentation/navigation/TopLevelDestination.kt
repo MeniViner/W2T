@@ -23,6 +23,7 @@ import com.drdisagree.teledrive.resources.nav_chats
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 
+val LocalOpenAccount = staticCompositionLocalOf<() -> Unit> { error("Account route unavailable") }
 val LocalMediaLibrary = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 val LocalReadingChat = androidx.compose.runtime.compositionLocalOf { false }
 val LocalChatSettings = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }

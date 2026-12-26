@@ -49,7 +49,8 @@ fun FileGridItem(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
-    checked: Boolean = selected
+    checked: Boolean = selected,
+    thumbnail: (@Composable (Modifier) -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -66,13 +67,9 @@ fun FileGridItem(
             .then(if (compact) Modifier.semantics { tileRole() } else Modifier)
     ) {
         Box {
-            FileThumbnail(
-                file = file,
-                contentDescription = if (compact) file.name else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-            )
+            val tile = Modifier.fillMaxWidth().aspectRatio(1f)
+            if (thumbnail != null) thumbnail(tile)
+            else FileThumbnail(file, tile, contentDescription = if (compact) file.name else null)
             if (checked) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
@@ -80,6 +77,7 @@ fun FileGridItem(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
+                        .then(if (thumbnail != null) Modifier.background(MaterialTheme.colorScheme.surface, CircleShape) else Modifier)
                         .size(22.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -103,7 +101,10 @@ fun FileGridItem(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(6.dp)
-                        .alpha(BADGE_ALPHA)
+                        .then(if (thumbnail != null) Modifier
+                            .background(MaterialTheme.colorScheme.surface, CircleShape)
+                            .padding(3.dp)
+                        else Modifier.alpha(BADGE_ALPHA))
                 )
             }
         }

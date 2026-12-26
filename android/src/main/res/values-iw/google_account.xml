@@ -1,0 +1,14 @@
+<resources>
+    <string name="google_connect">כניסה עם Google</string>
+    <string name="google_text">שיחות והגדרות ב־Firebase · מדיה בטלגרם</string>
+    <string name="google_previous">חשבון הטלגרם שקושר לאחרונה</string>
+    <string name="google_disconnect">יציאה מחשבון Google</string>
+    <string name="google_retry">הסנכרון נעצר · יש ללחוץ לניסיון חוזר</string>
+    <string name="google_mismatch">יש לבדוק את חשבון הטלגרם המקושר או את הגנת הארכיון</string>
+    <string name="google_consent">כניסה עם Google תסנכרן שיחות והגדרות. המדיה נשמרת בטלגרם.</string>
+    <string name="google_media">לתמונות, לסרטונים ולהקלטות יש להתחבר לטלגרם.</string>
+    <string name="google_media_saved">ההודעות סונכרנו · למדיה נדרש טלגרם</string>
+    <string name="google_progress">מסנכרן שיחות והגדרות…</string>
+    <string name="google_missing">יש להוסיף חשבון Google בהגדרות המכשיר ולנסות שוב.</string>
+    <string name="google_sign_in_failed">הכניסה ל־Google נכשלה. אפשר לנסות שוב.</string>
+</resources>

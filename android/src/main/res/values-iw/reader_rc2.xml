@@ -1,0 +1,16 @@
+<resources>
+    <string name="reader_photo">תמונה</string>
+    <string name="reader_video">סרטון</string>
+    <string name="reader_sticker">מדבקה</string>
+    <string name="reader_seek">מיקום ההשמעה</string>
+    <string name="reader_shared">%1$d קבצים משותפים יישארו זמינים בשיחות אחרות.</string>
+    <string name="reader_scope_error">לא ניתן לבדוק אילו קבצים משותפים. יש לפתוח את השיחה שוב ולנסות שנית.</string>
+    <string name="reader_pin_progress">נשמרו לשימוש ללא רשת · %1$d מתוך %2$d</string>
+    <string name="reader_space">שטח נדרש · %1$s</string>
+    <string name="reader_resume">המשך שמירה ללא רשת</string>
+    <string name="reader_select">בחירת הודעה</string>
+    <string name="reader_deselect">ביטול בחירת ההודעה</string>
+    <string name="reader_range">יש לבחור תאריך סיום שאינו מוקדם מתאריך ההתחלה.</string>
+    <string name="reader_cloud_missing">הקובץ לא זמין בענן</string>
+    <string name="reader_incomplete">השמירה ללא רשת לא הושלמה. אפשר להמשיך או לבטל דרך התפריט.</string>
+</resources>

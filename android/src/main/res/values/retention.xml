@@ -1,0 +1,13 @@
+<resources>
+    <string name="rc_pin">Keep offline</string>
+    <string name="rc_unpin">Stop keeping offline</string>
+    <string name="rc_pinned">Files are available offline</string>
+    <string name="rc_unpinned">Files can now be cleared after backup</string>
+    <string name="rc_pin_failed">Could not keep every file offline. Check storage and your connection, then try again.</string>
+    <string name="rc_retain">Move chat only and keep media in Files</string>
+    <string name="rc_trash_all">Move chat and media</string>
+    <string name="rc_retained">Kept media</string>
+    <string name="rc_until">Restore by %1$s</string>
+    <string name="rc_expired">Restore period ended</string>
+    <string name="rc_trash_notice">%1$d messages · %2$d files. You can restore the chat from Trash for 30 days. Files in other chats stay available. Moving items does not free up space.</string>
+</resources>

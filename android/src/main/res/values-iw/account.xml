@@ -11,9 +11,10 @@
     <string name="account_forget">הסרת פרטי החיבור מהמכשיר</string>
     <string name="account_closing">סגירת החיבור…</string>
     <string name="account_confirm_logout">להתנתק מטלגרם? השיחות והקבצים יישארו במכשיר.</string>
-    <string name="account_confirm_forget">למחוק את פרטי החיבור מהמכשיר? החיבור בטלגרם יישאר פעיל.</string>
+    <string name="account_confirm_forget">להסיר את פרטי הכניסה מהמכשיר? ייתכן שהחיבור יישאר פעיל. אפשר לסיים אותו תחת ״מכשירים״ בהגדרות טלגרם.</string>
     <string name="account_lock_unavailable">כדי לנעול את W2T צריך להגדיר תחילה נעילת מסך מאובטחת במכשיר.</string>
     <string name="account_proxy">שרת מתווך</string>
     <string name="account_proxy_error">לא ניתן לשמור או לפתוח את הגדרות השרת.</string>
     <string name="account_proxy_init">החיבור הראשוני עשוי להיות ישיר.</string>
+    <string name="backup_unmetered">גיבוי רק ברשת ללא הגבלת נתונים</string>
 </resources>

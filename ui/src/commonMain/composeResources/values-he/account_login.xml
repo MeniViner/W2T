@@ -58,4 +58,9 @@
     <string name="error_invalid_api">מזהה ה־API או מפתח ה־API שגויים</string>
     <string name="error_invalid_phone">מספר הטלפון שגוי</string>
     <string name="error_rate_limited">טלגרם הגבילה את מספר הבקשות. אפשר לנסות שוב בעוד %1$d שניות.</string>
+    <string name="onboarding_qr_confirm_instead">אישור בטלפון הזה במקום סריקה</string>
+    <string name="onboarding_qr_open_failed">לא ניתן לפתוח את טלגרם במכשיר הזה.</string>
+    <string name="onboarding_qr_open_telegram">אישור בטלגרם</string>
+    <string name="onboarding_qr_same_device_description">טלגרם מותקנת במכשיר הזה. אפשר לאשר בה את הכניסה לחשבון.</string>
+    <string name="onboarding_qr_scan_instead">סריקה ממכשיר אחר במקום אישור כאן</string>
 </resources>

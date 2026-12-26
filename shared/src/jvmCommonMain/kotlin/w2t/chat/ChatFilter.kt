@@ -6,11 +6,19 @@ import java.time.ZoneId
 
 enum class MediaKind { PHOTO, VIDEO, VOICE, STICKER, AUDIO, GIF, DOCUMENT, UNKNOWN }
 
+// The same WebP container also carries ordinary images. Match only the export
+// token in the leaf, never a "Stickers" folder or an arbitrary transparent file.
+private val stickerLeaf = Regex(
+    """(?:STK-[0-9]{8}-WA[0-9]{4,}|[0-9]+-STICKER-[0-9]{4}(?:-[0-9]{2}){5})\.webp""",
+    RegexOption.IGNORE_CASE
+)
+
 fun mediaKind(name: String): MediaKind = when (name.substringAfterLast('.', "").lowercase()) {
     "jpg", "jpeg", "png", "heic" -> MediaKind.PHOTO
     "mp4", "mov", "m4v", "3gp" -> MediaKind.VIDEO
     "opus" -> MediaKind.VOICE
-    "webp" -> MediaKind.STICKER
+    "webp" -> if (stickerLeaf.matches(name.substringAfterLast('/').substringAfterLast('\\')))
+        MediaKind.STICKER else MediaKind.PHOTO
     "gif" -> MediaKind.GIF
     "ogg", "m4a", "mp3", "aac" -> MediaKind.AUDIO
     "pdf", "doc", "docx", "vcf", "txt", "xls", "xlsx", "ppt", "pptx", "zip" -> MediaKind.DOCUMENT

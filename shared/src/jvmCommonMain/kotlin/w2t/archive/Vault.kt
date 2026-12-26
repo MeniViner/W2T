@@ -295,6 +295,12 @@ object Vault {
     fun backup(root: File, source: File, passphrase: CharArray) =
         commit(root, source, passphrase, null)
 
+    /** A portable export must never enumerate another account's hidden conversations. */
+    fun backupSelected(root: File, source: File, passphrase: CharArray, directories: Set<String>) {
+        require(directories.isNotEmpty())
+        commit(root, source, passphrase, directories.associateWith { it })
+    }
+
     /**
      * Rebuild the authenticated chain from ordered opaque documents. Validate the entire chain
      * before trusting the current manifest, including its generation number and parent links.

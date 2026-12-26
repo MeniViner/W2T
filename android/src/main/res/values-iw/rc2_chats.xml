@@ -1,0 +1,17 @@
+<resources>
+    <string name="f_no_chats">לא נמצאו שיחות מתאימות</string>
+    <string name="f_no_pending">לא נמצאו שיחות מתאימות שממתינות לגיבוי</string>
+    <string name="f_search_incomplete">לא ניתן היה לחפש בחלק מהשיחות.</string>
+    <string name="f_source_count">הודעות · %1$d\nקבצים בייצוא · %2$d</string>
+    <string name="f_cloud_verified">קבצים שאומתו בגיבוי · %1$d</string>
+    <string name="f_source_missing">חסרים בייצוא · %1$d</string>
+    <string name="f_unlinked">קבצים ללא התאמה להודעה · %1$d</string>
+    <string name="f_cloud_missing">לא זמינים בגיבוי · %1$d</string>
+    <string name="f_account">חשבון</string>
+    <string name="f_combine_visuals">שמירת תמונות וסרטונים באותה תיקייה</string>
+    <string name="f_account_start">אפשר לקרוא שיחות גם בלי חיבור. לגיבוי אוטומטי יש להתחבר עם API ID ו־API hash של חשבון הטלגרם שלך.</string>
+    <string name="f_account_exit">להתנתק מטלגרם? השיחות והקבצים של החשבון הזה יישארו במכשיר ויוסתרו עד החיבור מחדש.</string>
+    <string name="f_ambiguous">הפניות עם כמה התאמות · %1$d</string>
+    <string name="f_excluded">קבצים שלא נכללו בייבוא · %1$d</string>
+    <string name="f_unsupported">קבצים שאינם נתמכים · %1$d</string>
+</resources>

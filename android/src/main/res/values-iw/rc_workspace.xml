@@ -1,0 +1,13 @@
+<resources>
+    <string name="rc_storage_types">נפח לפי סוג קובץ</string>
+    <string name="rc_files">קבצים</string>
+    <string name="rc_privacy">נתונים ופרטיות</string>
+    <string name="rc_about_policy">אפשר לקרוא שיחות מיובאות במכשיר הזה. חיבור לטלגרם מפעיל גיבוי אוטומטי לערוץ פרטי באמצעות הממשק של טלגרם. W2T מצפינה את תמלילי השיחות לגיבוי. מי שיש לו גישה לערוץ יכול לצפות במדיה ללא הגנה של W2T. התנתקות אינה מוחקת קבצים מטלגרם.</string>
+    <string name="rc_credits">מבוסס על TeleDrive מאת Mahmud0808 והקהילה</string>
+    <string name="rc_latest">להודעה האחרונה</string>
+    <string name="rc_copy">העתקת טקסט</string>
+    <string name="rc_save">שמירה בתיקיית ההורדות</string>
+    <string name="rc_saved">הקבצים זמינים בתיקיית ההורדות</string>
+    <string name="rc_policy_link">מדיניות פרטיות</string>
+    <string name="rc_contact">משוב ציבורי ב־GitHub</string>
+</resources>

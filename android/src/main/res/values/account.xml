@@ -11,9 +11,10 @@
     <string name="account_forget">Remove local sign-in</string>
     <string name="account_closing">Closing the connection…</string>
     <string name="account_confirm_logout">Sign out of Telegram? Local chats and files will stay on this device.</string>
-    <string name="account_confirm_forget">Remove local credentials? The Telegram session will remain active.</string>
+    <string name="account_confirm_forget">Remove sign-in details from this device? The session may still be active. Check Devices in Telegram to end it.</string>
     <string name="account_lock_unavailable">Set up a secure screen lock on this device before using W2T app lock.</string>
     <string name="account_proxy">Proxy</string>
     <string name="account_proxy_error">Cannot access proxy settings.</string>
     <string name="account_proxy_init">The first connection may bypass the proxy.</string>
+    <string name="backup_unmetered">Back up only on unmetered networks</string>
 </resources>

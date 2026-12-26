@@ -40,7 +40,8 @@ internal class StreamImport(
     private val target: File,
     private val limits: ArchiveLimits = ArchiveLimits(),
     private val progress: (Long) -> Unit = {},
-    private val active: () -> Unit = {}
+    private val active: () -> Unit = {},
+    private val freeBytes: () -> Long = { target.usableSpace }
 ) {
     private val entries = mutableListOf<Member>()
     private val skipped = mutableListOf<SkippedEntry>()
@@ -111,9 +112,12 @@ internal class StreamImport(
                 // Include unread central directory and archive comment in the raw fingerprint.
                 while (true) {
                     active()
-                    if (raw.read(buffer) < 0) break
+                    val read = raw.read(buffer)
+                    if (read < 0) break
+                    if (read == 0) fail("IO_ERROR")
                 }
                 tail.verifyEnd(count)
+                if (source.size != null && source.size >= 0 && source.size != tail.consumed) fail("SOURCE_CHANGED")
             }
         }
         return sha.hex()
@@ -172,7 +176,8 @@ internal class StreamImport(
     private fun consume(
         path: String, ordinal: Int, declared: Long, keep: Boolean, input: InputStream, zip: ZipEntry?
     ): Member? {
-        fun space() = if (keep) target.usableSpace else Long.MAX_VALUE
+        // Leave space for the transcript index, metadata commit and preference journals.
+        fun space() = if (keep) (freeBytes() - 16L * 1024 * 1024).coerceAtLeast(0) else Long.MAX_VALUE
         if (declared >= 0) limits.checkWrite(0, total, declared, space())
         val base = path.replace('\\', '/').substringAfterLast('/')
         val file = if (!keep) null else {
@@ -207,6 +212,7 @@ internal class StreamImport(
                 size += n
                 progress(total)
             }
+            output?.fd?.sync()
         }
         if (zip != null && (zip.size != size || zip.crc != crc.value)) fail("ZIP_INVALID")
         if (zip == null && declared >= 0 && size != declared) fail("SOURCE_CHANGED")

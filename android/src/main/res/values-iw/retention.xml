@@ -1,0 +1,13 @@
+<resources>
+    <string name="rc_pin">שמירה לשימוש ללא חיבור</string>
+    <string name="rc_unpin">ביטול שמירה ללא חיבור</string>
+    <string name="rc_pinned">הקבצים זמינים ללא חיבור</string>
+    <string name="rc_unpinned">אחרי גיבוי אפשר לפנות את הקבצים מהמכשיר</string>
+    <string name="rc_pin_failed">חלק מהקבצים לא נשמרו במכשיר. כדאי לבדוק את החיבור ואת המקום הפנוי ולנסות שוב.</string>
+    <string name="rc_retain">להעביר רק את השיחה ולהשאיר את המדיה בקבצים</string>
+    <string name="rc_trash_all">להעביר שיחה ומדיה</string>
+    <string name="rc_retained">מדיה שנשמרה</string>
+    <string name="rc_until">ניתן לשחזר עד %1$s</string>
+    <string name="rc_expired">תקופת השחזור הסתיימה</string>
+    <string name="rc_trash_notice">%1$d הודעות · %2$d קבצים. אפשר לשחזר את השיחה מהאשפה במשך 30 יום. קבצים בשיחות אחרות יישארו זמינים. העברה לאשפה אינה מפנה מקום.</string>
+</resources>

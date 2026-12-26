@@ -1,0 +1,17 @@
+<resources>
+    <string name="f_no_chats">No matching chats</string>
+    <string name="f_no_pending">No matching chats awaiting backup</string>
+    <string name="f_search_incomplete">Some chats could not be searched.</string>
+    <string name="f_source_count">Messages · %1$d\nFiles in the export · %2$d</string>
+    <string name="f_cloud_verified">Verified archive files · %1$d</string>
+    <string name="f_source_missing">Missing from the export · %1$d</string>
+    <string name="f_unlinked">Unmatched attachments · %1$d</string>
+    <string name="f_cloud_missing">Unavailable in the backup · %1$d</string>
+    <string name="f_account">Account</string>
+    <string name="f_combine_visuals">Keep photos and videos together</string>
+    <string name="f_account_start">Read chats offline. To back them up automatically, connect with your Telegram API ID and API hash.</string>
+    <string name="f_account_exit">Sign out of Telegram? Chats and files from this account stay on this device and will be hidden until you reconnect.</string>
+    <string name="f_ambiguous">Ambiguous file references · %1$d</string>
+    <string name="f_excluded">Excluded attachments · %1$d</string>
+    <string name="f_unsupported">Unsupported attachments · %1$d</string>
+</resources>

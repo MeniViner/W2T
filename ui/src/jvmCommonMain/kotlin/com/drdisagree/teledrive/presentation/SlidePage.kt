@@ -17,7 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 
 val LocalSharedMedia = staticCompositionLocalOf<SharedTransitionScope?> { null }
 val LocalPageVisibility = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
-internal class Page(val slide: Boolean, val back: State<() -> Unit>, val content: State<@Composable () -> Unit>) {
+internal class Page(val id: String, val slide: Boolean, val transparent: Boolean, val back: State<() -> Unit>, val content: State<@Composable () -> Unit>) {
     val visible = androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true }
 }
 internal val LocalPages = staticCompositionLocalOf<MutableList<Page>?> { null }
@@ -34,7 +34,7 @@ internal fun PageHost(content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             content()
             stack.forEach { page ->
-                key(page) {
+                key(page.id) {
                     if (page.visible.isIdle && !page.visible.targetState) {
                         LaunchedEffect(page) { stack.remove(page) }
                     } else {
@@ -44,7 +44,9 @@ internal fun PageHost(content: @Composable () -> Unit) {
                             exit = if (page.slide) slideOutHorizontally { direction * it } else fadeOut()
                         ) {
                             val visibility = this
-                            Surface(Modifier.fillMaxSize()) {
+                            Surface(Modifier.fillMaxSize(),
+                                color = if (page.transparent) androidx.compose.ui.graphics.Color.Transparent
+                                    else MaterialTheme.colorScheme.surface) {
                                 AppBackHandler(enabled = page === stack.lastOrNull()) { page.back.value() }
                                 CompositionLocalProvider(LocalPageVisibility provides visibility) { page.content.value() }
                             }
@@ -58,14 +60,18 @@ internal fun PageHost(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SlidePage(back: () -> Unit, secure: Boolean = false, slide: Boolean = true, content: @Composable () -> Unit) {
+fun SlidePage(back: () -> Unit, secure: Boolean = false, slide: Boolean = true,
+              transparent: Boolean = false, content: @Composable () -> Unit) {
     val stack = checkNotNull(LocalPages.current)
     val action = rememberUpdatedState(back)
     val body = rememberUpdatedState<@Composable () -> Unit> {
         if (secure) LocalSecurePage.current(content) else content()
     }
-    DisposableEffect(stack) {
-        val page = Page(slide, action, body)
+    // Key saved and retained children by this entry across recreation, not by the
+    // transient Page object. A second push (even during a fade) gets a new identity.
+    val id = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
+    DisposableEffect(stack, id) {
+        val page = Page(id, slide, transparent && !secure, action, body)
         stack.add(page)
         onDispose { page.visible.targetState = false }
     }

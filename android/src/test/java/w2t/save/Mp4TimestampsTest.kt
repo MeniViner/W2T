@@ -6,12 +6,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.io.File
+import java.nio.ByteBuffer
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import w2t.cloud.fullHash
+import w2t.local.SHARE_RESERVE
+import w2t.local.SharePlan
+import w2t.local.ShareRef
+import w2t.local.ShareSpaceException
+import w2t.local.stageShareCopy
 
 class Mp4TimestampsTest {
   @get:Rule val temporary = TemporaryFolder()
@@ -25,6 +35,48 @@ class Mp4TimestampsTest {
     val quickTimeSeconds = 3_667_284_000L
     assertArrayEquals(media + movie(quickTimeSeconds), file.readBytes())
     assertEquals(target, Mp4Timestamps.readCreation(file))
+  }
+
+  @Test fun lateReaderCanReopenBothDatedBatchesAfterFailedStagingAndRetry() = runBlocking {
+    val original = temporary.newFile("trip.mp4")
+    val stream = box("mdat", ByteArray(300) { it.toByte() })
+    val pristine = movie(0) + stream
+    original.writeBytes(pristine)
+    val dates = listOf(Instant.parse("2018-03-12T12:32:00Z"), Instant.parse("2018-08-18T14:12:00Z"))
+    val prepared = dates.mapIndexed { index, date ->
+      original.copyTo(File(temporary.root, "ready-$index.mp4")).apply { Mp4Timestamps.rewrite(this, date) }
+    }
+    val hashes = prepared.map(::fullHash)
+    assertEquals(2, hashes.distinct().size)
+    val outgoing = temporary.newFolder()
+    fun lease(row: Int) = File(outgoing, "$row.mp4")
+    val plan = SharePlan(List(101) { ShareRef("family", "rev", 0, it, original.length()) })
+    suspend fun deliver(ref: ShareRef, room: Long = Long.MAX_VALUE) {
+      val row = requireNotNull(ref.row)
+      stageShareCopy(prepared[row % 2], lease(row), hashes[row % 2], room)
+    }
+    plan.prepare(Long.MAX_VALUE, {}) { deliver(it) }
+    val offered = plan.copy(offered = true)
+    val replay = runCatching { offered.prepare(Long.MAX_VALUE, {}) { fail("Unrequested replay") } }
+    assertTrue(replay.exceptionOrNull() is IllegalStateException)
+    val last = offered.next()
+    val failure = runCatching { last.prepare(Long.MAX_VALUE, {}) { deliver(it, SHARE_RESERVE) } }
+    assertTrue(failure.exceptionOrNull() is ShareSpaceException)
+    assertFalse(lease(100).exists())
+    val damaged = runCatching { stageShareCopy(prepared[1], lease(100), hashes[0], Long.MAX_VALUE) }
+    assertTrue(damaged.isFailure)
+    assertFalse(lease(100).exists())
+    last.prepare(Long.MAX_VALUE, {}) { deliver(it) }
+    prepared.forEach { check(it.delete()) }
+    for (row in 0..100) {
+      // Read the mvhd creation field independently, after the producers have gone away.
+      val bytes = lease(row).readBytes()
+      val seconds = ByteBuffer.wrap(bytes).getInt(16 + 8 + 4).toUInt().toLong() - 2_082_844_800L
+      assertEquals(dates[row % 2], Instant.ofEpochSecond(seconds))
+      assertEquals(hashes[row % 2], fullHash(lease(row)))
+      assertArrayEquals(stream, bytes.copyOfRange(bytes.size - stream.size, bytes.size))
+    }
+    assertArrayEquals(pristine, original.readBytes())
   }
 
   @Test fun validatesEveryTrackBeforeWriting() {

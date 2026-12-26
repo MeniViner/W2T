@@ -1,0 +1,10 @@
+<resources>
+    <string name="rc2_preparing">הגיבוי בהכנה</string>
+    <string name="rc2_uploading">המדיה בהעלאה</string>
+    <string name="rc2_verifying">הגיבוי באימות</string>
+    <string name="rc2_assign">לגבות שיחות שיובאו ללא חיבור?</string>
+    <string name="rc2_local_count">שיחות שיובאו בזמן ניתוק · %1$d</string>
+    <string name="rc2_assign_detail">לאחר ההתנתקות מחשבון אחר יובאו &#x2066;%1$d&#x2069; שיחות. לשייך אותן לחשבון הנוכחי ולהתחיל בגיבוי ההודעות והמדיה בארכיון שלו בטלגרם? ביטול ישאיר אותן במכשיר בלבד.</string>
+    <string name="rc2_assign_confirm">שיוך וגיבוי</string>
+    <string name="rc2_readback_limited">לא ניתן לאמת הורדה נפרדת. העותק המקומי נשמר.</string>
+</resources>

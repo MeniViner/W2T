@@ -1,5 +1,8 @@
 package com.drdisagree.teledrive.presentation.onboarding.steps
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import com.drdisagree.teledrive.resources.a_resend
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,8 +35,16 @@ internal fun CodeStep(
     channel: CodeDeliveryChannel,
     codeLength: Int?,
     onSubmit: (String) -> Unit,
-    onResend: () -> Unit
+    onResend: () -> Unit,
+    resendAtMillis: Long = 0L
 ) {
+    val remaining by produceState(secondsUntilResend(resendAtMillis), resendAtMillis) {
+        value = secondsUntilResend(resendAtMillis)
+        while (value > 0) {
+            delay(1000)
+            value = secondsUntilResend(resendAtMillis)
+        }
+    }
     var code by remember(channel, phoneNumber) { mutableStateOf("") }
     val words = channel == CodeDeliveryChannel.SMS_WORD || channel == CodeDeliveryChannel.SMS_PHRASE
     OnboardingPage(
@@ -62,8 +73,14 @@ internal fun CodeStep(
         )
         TextButton(
             onClick = onResend,
-            enabled = !working,
+            enabled = !working && remaining == 0,
             modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) { Text(stringResource(Res.string.onboarding_resend_code)) }
+        ) {
+            Text(if (remaining > 0) stringResource(Res.string.a_resend, remaining)
+                else stringResource(Res.string.onboarding_resend_code))
+        }
     }
 }
+
+internal fun secondsUntilResend(deadline: Long, now: Long = System.currentTimeMillis()): Int =
+    ((deadline - now).coerceAtLeast(0) + 999L).div(1000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

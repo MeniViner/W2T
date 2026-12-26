@@ -6,19 +6,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.provider.OpenableColumns
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource as tr
-import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,7 +23,6 @@ import com.drdisagree.teledrive.core.common.NotificationDestinations
 import com.drdisagree.teledrive.core.files.PendingShare
 import com.drdisagree.teledrive.presentation.AppUiState
 import com.drdisagree.teledrive.presentation.SignedOutDrive
-import com.drdisagree.teledrive.presentation.components.glass.GlassAlertDialog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -133,7 +128,7 @@ internal class IncomingShares(private val app: Application) : AndroidViewModel(a
         val trusted = files.all { it.authority in setOf("com.whatsapp.provider.media", "com.whatsapp.w4b.provider.media") }
         return ShareRequest(when {
             action == ShareAction.CHOOSE && trusted -> ShareAction.CHAT
-            action == ShareAction.FILES -> ShareAction.INVALID
+            action == ShareAction.FILES || action == ShareAction.NOTE -> ShareAction.INVALID
             else -> action
         }, files.toList(), text)
     }
@@ -192,23 +187,33 @@ internal fun SharedDrive(
             incoming.dispatch(request, request.action, pending, chats)
         }
     }
-    SignedOutDrive(state, pending, incoming.destination, overlays = {
-        if (request != null && incoming.destination == null && !request.handled.isCompleted) {
-            val dismiss = { incoming.dispatch(request, ShareAction.INVALID, pending, chats) }
-            if (request.action == ShareAction.CHOOSE) {
-                GlassAlertDialog(
-                    onDismissRequest = dismiss,
-                    title = { Text(tr(R.string.share_chat)) },
-                    confirmButton = {
-                        TextButton(onClick = { incoming.dispatch(request, ShareAction.CHAT, pending, chats) },
-                            enabled = chats.canAcceptShare()) { Text(tr(R.string.w_choose)) }
-                    },
-                    dismissButton = { TextButton(onClick = dismiss) { Text(tr(R.string.w_cancel)) } }
-                )
-            } else if (request.action == ShareAction.INVALID) {
-                GlassAlertDialog(onDismissRequest = dismiss, text = { Text(tr(R.string.share_invalid)) },
-                    confirmButton = { TextButton(onClick = dismiss) { Text(tr(R.string.w_done)) } })
+    val sharing = rememberMediaSharing(chats)
+    CompositionLocalProvider(LocalMediaSharing provides sharing) {
+        SignedOutDrive(state, pending, incoming.destination, overlays = {
+            MediaSharingDialog(sharing)
+            if (request != null && incoming.destination == null && !request.handled.isCompleted) {
+                val dismiss = { incoming.dispatch(request, ShareAction.INVALID, pending, chats) }
+                if (request.action == ShareAction.CHOOSE) {
+                    AlertDialog(
+                        onDismissRequest = dismiss,
+                        title = { Text(tr(R.string.share_chat)) },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                Text(tr(R.string.share_local, request.files.size))
+                                Text(tr(R.string.share_import_effect))
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { incoming.dispatch(request, ShareAction.CHAT, pending, chats) },
+                                enabled = chats.canAcceptShare()) { Text(tr(R.string.w_choose)) }
+                        },
+                        dismissButton = { TextButton(onClick = dismiss) { Text(tr(R.string.w_cancel)) } }
+                    )
+                } else if (request.action == ShareAction.INVALID) {
+                    AlertDialog(onDismissRequest = dismiss, text = { Text(tr(R.string.share_invalid)) },
+                        confirmButton = { TextButton(onClick = dismiss) { Text(tr(R.string.w_done)) } })
+                }
             }
-        }
-    }, onHandled = incoming::arrived)
+        }, onHandled = incoming::arrived)
+    }
 }

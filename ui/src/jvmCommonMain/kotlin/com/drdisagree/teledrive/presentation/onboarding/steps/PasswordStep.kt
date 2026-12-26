@@ -1,5 +1,8 @@
 package com.drdisagree.teledrive.presentation.onboarding.steps
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
+import com.drdisagree.teledrive.resources.a_password
+import com.drdisagree.teledrive.resources.a_hint
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +34,11 @@ internal fun PasswordStep(
     OnboardingPage(
         icon = Icons.Filled.Lock,
         title = stringResource(Res.string.onboarding_two_step_verification),
-        description = hint?.let { stringResource(Res.string.onboarding_password_hint, it) }
+        description = if (LocalAccountForm.current) {
+            val prompt = stringResource(Res.string.a_password)
+            if (hint.isNullOrBlank()) prompt
+            else prompt + "\n" + stringResource(Res.string.a_hint, "\u2068$hint\u2069")
+        } else hint?.let { stringResource(Res.string.onboarding_password_hint, it) }
             ?: stringResource(Res.string.onboarding_enter_password)
     ) {
         OnboardingField(

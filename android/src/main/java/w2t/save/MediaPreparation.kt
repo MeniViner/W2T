@@ -48,7 +48,7 @@ data class ArchiveTimestamp(
  */
 object ArchiveTimestampPolicy {
     /** Bumped whenever selection rules or written fields change; stored with every result. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     private val earliest = LocalDate.of(1990, 1, 1).atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
 
@@ -65,6 +65,12 @@ object ArchiveTimestampPolicy {
         if (epochMillis < earliest) return false
         return epochMillis <= now + 48L * 3600_000
     }
+
+    /** Even an original tag may have been reset by an exporter. Allow for a different camera zone. */
+    internal fun credibleCapture(capture: Long?, message: Long?, now: Long = System.currentTimeMillis()): Long? =
+        capture?.takeIf {
+            plausible(it, now) && (message == null || !plausible(message, now) || it - message <= 24L * 3600_000)
+        }
 
     /** Two independent embedded dates that disagree by more than a day are not one decision. */
     fun contradicts(first: Long?, second: Long?, tolerance: Long = 24L * 3600_000): Boolean =
@@ -103,7 +109,7 @@ object ArchiveTimestampPolicy {
     }
 }
 
-private fun extensionMime(extension: String): String = when (extension) {
+internal fun extensionMime(extension: String): String = when (extension) {
     "jpg", "jpeg" -> "image/jpeg"
     "png" -> "image/png"
     "webp" -> "image/webp"
@@ -137,9 +143,8 @@ internal data class KnownArtifact(
 )
 
 /**
- * The decision recorded for one occurrence. Local bytes are only reused when they are this exact
- * object or carry the same selected timestamp, so another occurrence's corrected copy is never
- * silently substituted for the requested representation.
+ * The decision recorded for one occurrence. Once published, even the same date cannot
+ * authorize replacing these bytes with another representation.
  */
 internal data class ArchivalDecision(
     val digest: String,
@@ -148,9 +153,7 @@ internal data class ArchivalDecision(
     val precision: TimestampPrecision,
     val zone: String = ""
 ) {
-    fun compatible(other: KnownArtifact): Boolean =
-        digest == other.sha256 || (epochMillis != null && other.selected.epochMillis == epochMillis &&
-            other.selected.origin == origin && (zone.isBlank() || other.selected.zone == zone))
+    fun compatible(other: KnownArtifact): Boolean = digest == other.sha256
 }
 
 internal fun isCompatibleArtifact(known: KnownArtifact, request: PrepareRequest, zone: ZoneId): Boolean {
@@ -253,10 +256,7 @@ internal class ArchiveMediaPreparer(
         val zone = runCatching { ZoneId.of(zoneId) }.getOrDefault(ZoneId.systemDefault())
         val now = clock()
         val found = inspect(file, format, zone, now)
-        val reliable = found.captureMillis?.takeIf { capture ->
-            found.fromOriginal || messageMillis == null || capture <= messageMillis + 24L * 3600_000
-        } ?: return null
-        return reliable.takeIf { ArchiveTimestampPolicy.plausible(it, now) }
+        return ArchiveTimestampPolicy.credibleCapture(found.captureMillis, messageMillis, now)
     }
 
     /** Serialized so a share and a background upload cannot publish or trim the same entry. */
@@ -308,11 +308,7 @@ internal class ArchiveMediaPreparer(
             return rejected(request, format, zone, actual, "SOURCE_CHANGED")
         }
         val found = inspect(request.source, format, zone, now)
-        // Digitized dates without an original capture tag are only accepted conservatively; a
-        // post-message digitization timestamp (e.g. a 2026 re-save of a 2018 photo) is rejected.
-        val reliableCapture = found.captureMillis?.takeIf { capture ->
-            found.fromOriginal || request.messageMillis == null || capture <= request.messageMillis + 24L * 3600_000
-        }
+        val reliableCapture = ArchiveTimestampPolicy.credibleCapture(found.captureMillis, request.messageMillis, now)
         val selected = ArchiveTimestampPolicy.select(
             reliableCapture, found.offsetPresent, request.messageMillis, request.precision, zone.id, now
         )
@@ -414,7 +410,8 @@ internal class ArchiveMediaPreparer(
 
     private data class Inspection(
         val captureMillis: Long?, val offsetPresent: Boolean, val embeddedMillis: Long?,
-        val width: Int, val height: Int, val duration: Long, val fromOriginal: Boolean = true
+        val width: Int, val height: Int, val duration: Long,
+        val orientation: Int? = null
     )
     private data class Written(
         val file: File, val sha256: String, val embedded: Long?, val outcome: MetadataOutcome,
@@ -428,10 +425,11 @@ internal class ArchiveMediaPreparer(
             val capture = date.instant?.toEpochMilli()
             Inspection(capture, date.offsetPresent, capture,
                 exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0),
-                exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0), 0, date.fromOriginal)
-        }.getOrDefault(Inspection(null, false, null, 0, 0, 0, true))
+                exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0), 0,
+                exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED))
+        }.getOrDefault(Inspection(null, false, null, 0, 0, 0))
         MediaTimestamps.Format.CONTAINER -> video(file, now)
-        MediaTimestamps.Format.OTHER -> Inspection(null, false, null, 0, 0, 0, true)
+        MediaTimestamps.Format.OTHER -> Inspection(null, false, null, 0, 0, 0)
     }
 
     private fun video(file: File, now: Long): Inspection {
@@ -453,7 +451,7 @@ internal class ArchiveMediaPreparer(
                 duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
             }
         }
-        return Inspection(capture, capture != null, capture, width, height, duration, true)
+        return Inspection(capture, capture != null, capture, width, height, duration)
     }
 
     private fun <T> retriever(file: File, block: (MediaMetadataRetriever) -> T): T {
@@ -499,6 +497,7 @@ internal class ArchiveMediaPreparer(
             if (found.width > 0 && (after.width != found.width || after.height != found.height)) {
                 throw IOException("MEDIA_CHANGED")
             }
+            if (found.orientation != after.orientation) throw IOException("MEDIA_CHANGED")
             if (found.duration > 0 && (after.duration <= 0 ||
                 kotlin.math.abs(after.duration - found.duration) > 1000)) throw IOException("MEDIA_CHANGED")
             val expected = instant.toEpochMilli()
@@ -578,7 +577,7 @@ internal class ArchiveMediaPreparer(
                 row.getBoolean("verified"), row.optString("failure").takeIf { it.isNotBlank() },
                 runCatching { MediaTimestamps.Format.valueOf(row.getString("format")) }
                     .getOrDefault(MediaTimestamps.Format.OTHER),
-                row.optString("source"), row.optInt("policy", ArchiveTimestampPolicy.VERSION)
+                row.optString("source"), row.optInt("policy", 2)
             )
         }
     }.getOrDefault(emptyMap())

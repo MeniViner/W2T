@@ -1,0 +1,15 @@
+<resources>
+    <string name="a_api_title">חיבור לטלגרם</string>
+    <string name="a_api_intro">נכנסים לאתר טלגרם ובוחרים ⁦API development tools⁩. פותחים את היישום ומעתיקים לכאן את ⁦API ID⁩ ואת ⁦API Hash⁩.</string>
+    <string name="a_api_new">איך יוצרים יישום חדש?</string>
+    <string name="a_api_create">באתר טלגרם ממלאים שם יישום, שם קצר ואת שאר שדות החובה. בוחרים ⁦Create application⁩.</string>
+    <string name="a_api_copy">מעתיקים את ⁦App api_id⁩ לשדה ⁦API ID⁩ ואת ⁦App api_hash⁩ לשדה ⁦API Hash⁩. שומרים את שני הערכים בסוד.</string>
+    <string name="a_api_unavailable">יש לפתוח את ⁦my.telegram.org⁩ בדפדפן.</string>
+    <string name="a_api_hide">הסתרת ההנחיות</string>
+    <string name="a_phone">בוחרים קידומת מדינה ומזינים את שאר ספרות המספר של חשבון הטלגרם.</string>
+    <string name="a_phone_full">מזינים את מספר הטלפון של חשבון הטלגרם, כולל קידומת המדינה.</string>
+    <string name="a_password">מזינים את סיסמת האימות הדו־שלבי של טלגרם. קוד ה־PIN של W2T מיועד לארכיון בלבד.</string>
+    <string name="a_hint">רמז לסיסמה · %1$s</string>
+    <string name="a_resend">שליחה חוזרת בעוד %1$d שניות</string>
+    <string name="a_qr">סורקים ממכשיר שכבר מחובר לטלגרם, או בוחרים למטה בכניסה עם מספר טלפון.</string>
+</resources>

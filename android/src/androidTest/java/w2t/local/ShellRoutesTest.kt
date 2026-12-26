@@ -38,25 +38,39 @@ class ShellRoutesTest {
         visible("Color style")
     }
 
+    @Test fun hapticsCanBeTurnedOffAcrossRecreation() {
+        tab("Settings")
+        visible("Appearance")
+        ui.onNodeWithText("Appearance").performClick()
+        val label = ui.activity.getString(com.drdisagree.teledrive.R.string.v5_haptics)
+        fun row() = ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        row().assertIsOn().performClick().assertIsOff()
+        ui.activityRule.scenario.recreate()
+        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        row().assertIsOff().performClick().assertIsOn()
+    }
+
     @Test fun filesHaveStorageSummarySearchAndSort() {
         tab("Files")
         visible("On device")
         visible("Backed up")
-        ui.onNodeWithContentDescription("Sort").performClick()
+        ui.onNodeWithContentDescription("Filter and sort").performClick()
         visible("Largest first")
         ui.onNodeWithText("Largest first").performClick()
+        ui.onNodeWithText("Apply").performClick()
         ui.onNodeWithContentDescription("Search files").performClick()
         ui.onNode(hasSetTextAction()).performTextInput("synthetic")
         visible("No matching files")
         tab("Chats")
-        visible("Import from WhatsApp")
+        visible("Import chat")
     }
 
     @Test fun actualTabsAndReaderEntry() {
         ui.onNodeWithText("Files").assertExists()
         ui.onNodeWithText("Gallery").assertDoesNotExist()
         tab("Chats")
-        visible("Import from WhatsApp")
+        visible("Import chat")
         tab("Settings")
         visible("Security")
         ui.onNodeWithText("Security").performClick()
@@ -72,8 +86,17 @@ class ShellRoutesTest {
         ui.onNodeWithText("Local encrypted backup").assertDoesNotExist()
     }
 
+    @Test fun missingWhatsAppLeavesFilePickerAvailable() {
+        visible("Import chat")
+        ui.onNodeWithText("Import chat").performClick()
+        visible("Choose a file")
+        ui.onNodeWithText("Open WhatsApp").performClick()
+        visible("WhatsApp is unavailable. Choose an exported file.")
+        ui.onNodeWithText("Choose a file").assertIsEnabled()
+    }
+
     @Test fun importOpensWithoutDriveOrForm() {
-        visible("Import from WhatsApp")
+        visible("Import chat")
         ui.onNodeWithText("Files").assertExists()
         ui.onNodeWithText("Gallery").assertDoesNotExist()
         ui.onNodeWithText("Trash is empty").assertDoesNotExist()
@@ -83,6 +106,6 @@ class ShellRoutesTest {
         tab("Settings")
         visible("Account")
         tab("Chats")
-        visible("Import from WhatsApp")
+        visible("Import chat")
     }
 }

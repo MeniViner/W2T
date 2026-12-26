@@ -15,6 +15,7 @@ import w2t.local.archivalTarget
 import w2t.local.exportName
 import w2t.local.isCanonical
 import w2t.local.occurrence
+import w2t.local.pinnedOccurrence
 import w2t.local.transferTargets
 import w2t.save.ArchiveMediaPreparer
 import w2t.save.MetadataOutcome
@@ -26,6 +27,7 @@ import w2t.save.isCompatibleArtifact
 internal interface ArchivalTransport {
     suspend fun inventory(): List<BackupObject>
     suspend fun syncMedia(source: File, digest: String, encrypted: Boolean, originalMillis: Long?)
+    suspend fun verifiedMedia(digest: String): Boolean = false
     suspend fun checkMedia(digest: String)
     suspend fun restoreMedia(digest: String, target: File)
 }
@@ -58,6 +60,15 @@ internal object ArchivalTransfer {
 
     private data class PreparedTarget(val target: TransferTarget, val prepared: PreparedMedia)
 
+    private fun recordsFor(chat: Snapshot, group: List<PreparedTarget>): List<ArchivalRecord> {
+        val info = OccurrenceDetails.read(group.first().prepared.file)
+        return group.map { (target, prepared) ->
+            chat.archivalRecord(target.attachment, target.row, prepared).copy(
+                bytes = prepared.bytes, durationMs = info.durationMs, width = info.width, height = info.height
+            )
+        }
+    }
+
     suspend fun syncConversation(
         snapshot: Snapshot,
         encrypted: Boolean,
@@ -68,14 +79,15 @@ internal object ArchivalTransfer {
         isLocalRemoved: (String, Int) -> Boolean,
         isRemoteRemoved: (String) -> Boolean,
         recordArchival: (String, String, List<ArchivalRecord>) -> Boolean,
-        publishVerified: (String, String) -> Library.PublishOutcome,
-        onProgress: (verified: Int, total: Int) -> Unit = { _, _ -> }
+        publishVerified: suspend (String, String) -> Library.PublishOutcome,
+        onProgress: (verified: Int, total: Int) -> Unit = { _, _ -> },
+        verifyRemoteOnly: Boolean = false
     ): ArchivalSyncResult {
         val targets = snapshot.transferTargets()
         if (targets.isEmpty()) {
-            val outcome = if (snapshot.digests.size == snapshot.media.size && snapshot.digests.all { it.length == 64 }) {
+            val outcome = if (snapshot.digests.size == snapshot.media.size && snapshot.digests.all { it.matches(hex64) }) {
                 publishVerified(snapshot.conversationId, snapshot.hash)
-            } else Library.PublishOutcome(committed = true, newlyReady = false)
+            } else Library.PublishOutcome(committed = false, newlyReady = false)
             return ArchivalSyncResult(
                 complete = outcome.committed,
                 keepPending = !outcome.committed,
@@ -86,6 +98,8 @@ internal object ArchivalTransfer {
 
         val inventory = transport.inventory()
         val remoteByDigest = inventory.filter { it.kind != "file" }.associateBy { it.file.sha256 }
+        val unprotected = if (encrypted) inventory.filter { it.kind == "raw" }
+            .mapTo(hashSetOf()) { it.file.sha256 } else emptySet()
 
         var complete = true
         var recoverableFailure = false
@@ -168,8 +182,28 @@ internal object ArchivalTransfer {
         }
 
         val groups = uploadTargets.groupBy { it.prepared.sha256 }
+        // Existing plaintext is not evidence of protected backup. Do not publish, remove or
+        // overwrite a different representation in order to satisfy a new protection request.
+        if (unprotected.any { it in remoteOnlyDigests || it in groups }) {
+            return ArchivalSyncResult(false, keepPending = true, recoverableFailure = false, newlyReady = false)
+        }
+        // A remote-only and a newly supplied occurrence can resolve to the same
+        // physical object. Verify that digest once, in the local group.
+        remoteOnlyDigests.removeAll(groups.keys)
         val total = remoteOnlyDigests.size + groups.size
-        var verified = remoteOnlyDigests.size
+        // A cached upload cannot certify independent recovery. It must not prevent
+        // unrelated files from transferring or lose their verified checkpoints.
+        var limited = false
+        var verified = 0
+        if (verifyRemoteOnly) for (digest in remoteOnlyDigests) {
+            currentCoroutineContext().ensureActive()
+            try {
+                if (!transport.verifiedMedia(digest)) transport.checkMedia(digest)
+                verified++
+            } catch (_: w2t.drive.ReadbackUnavailable) {
+                limited = true
+            }
+        } else verified = remoteOnlyDigests.size
         onProgress(verified, total)
 
         for ((digest, group) in groups) {
@@ -177,9 +211,15 @@ internal object ArchivalTransfer {
             if (digest !in remoteByDigest) {
                 val representative = group.first()
                 transport.syncMedia(representative.prepared.file, digest, encrypted, representative.target.messageMillis)
-                transport.checkMedia(digest)
             }
-            val records = group.map { snapshot.archivalRecord(it.target.attachment, it.target.row, it.prepared) }
+            if (encrypted && digest !in remoteByDigest) requireProtected(transport, digest)
+            try {
+                if (digest !in remoteByDigest || !transport.verifiedMedia(digest)) transport.checkMedia(digest)
+            } catch (_: w2t.drive.ReadbackUnavailable) {
+                limited = true
+                continue
+            }
+            val records = recordsFor(snapshot, group)
             if (!recordArchival(snapshot.conversationId, snapshot.hash, records)) {
                 revisionChanged = true
             }
@@ -187,19 +227,17 @@ internal object ArchivalTransfer {
             onProgress(verified, total)
         }
 
-        var newlyReady = false
-        if (complete && !revisionChanged &&
-            snapshot.digests.size == snapshot.media.size &&
-            snapshot.digests.all { it.matches(hex64) }) {
-            val outcome = publishVerified(snapshot.conversationId, snapshot.hash)
-            if (!outcome.committed) revisionChanged = true
-            newlyReady = outcome.newlyReady
-        }
+        if (limited) throw w2t.drive.ReadbackUnavailable()
+        val validDigests = snapshot.digests.size == snapshot.media.size && snapshot.digests.all { it.matches(hex64) }
+        val eligible = complete && !revisionChanged && validDigests
+        val outcome = if (eligible) publishVerified(snapshot.conversationId, snapshot.hash)
+            else Library.PublishOutcome(committed = false, newlyReady = false)
         return ArchivalSyncResult(
-            complete = complete && !revisionChanged,
-            keepPending = revisionChanged || recoverableFailure,
+            complete = outcome.committed,
+            // A deliberate removal is terminal, not a reason to retry or recreate the object.
+            keepPending = !outcome.committed && (eligible || revisionChanged || recoverableFailure || !validDigests),
             recoverableFailure = recoverableFailure,
-            newlyReady = newlyReady
+            newlyReady = outcome.newlyReady
         )
     }
 
@@ -231,12 +269,18 @@ internal object ArchivalTransfer {
             currentCoroutineContext().ensureActive()
             val representative = group.first()
             transport.syncMedia(representative.prepared.file, digest, encrypted, representative.target.messageMillis)
+            if (encrypted) requireProtected(transport, digest)
             transport.checkMedia(digest)
-            val records = group.map { chat.archivalRecord(it.target.attachment, it.target.row, it.prepared) }
+            val records = recordsFor(chat, group)
             recordArchival(chat.conversationId, chat.hash, records)
             touchedDigests += digest
         }
         return touchedDigests.toList()
+    }
+
+    private suspend fun requireProtected(transport: ArchivalTransport, digest: String) {
+        val found = transport.inventory().filter { it.kind != "file" && it.file.sha256 == digest }
+        check(found.singleOrNull()?.kind == "media") { "Media protection not verified" }
     }
 
     suspend fun resolveShare(
@@ -248,33 +292,41 @@ internal object ArchivalTransfer {
         occurrenceStageFile: (Snapshot, String, String) -> File
     ): File {
         require(item.attachment in chat.media.indices)
+        require(item.message == null || chat.links.linked[item.message] == item.attachment)
         val file = chat.media[item.attachment]
         check(acceptsTarget(chat, file))
         val request = chat.archivalRequest(item.attachment, item.message)
         val target = chat.archivalTarget(item.attachment, item.message)
+        target?.let {
+            val durable = chat.pinnedOccurrence(it.digest)
+            if (durable.isFile && fullHash(durable) == it.digest) return durable
+        }
         val sourceDigest = chat.sourceDigest(item.attachment)
         val exportName = chat.exportName(item.attachment)
 
+        fun intact(prepared: PreparedMedia): Boolean =
+            (target == null || prepared.sha256 == target.digest) &&
+                prepared.file.isFile && prepared.file.canRead() && prepared.file.length() == prepared.bytes &&
+                fullHash(prepared.file) == prepared.sha256
+
         if (file.isFile) {
+            if (target != null && fullHash(file) == target.digest) return file
             val prepared = preparer.prepare(request)
             if (prepared.failure == null || prepared.failure !in RECOVERABLE_FAILURES) {
-                if (prepared.file.isFile && prepared.file.canRead()) return prepared.file
+                if (intact(prepared)) return prepared.file
             } else if (prepared.failure != "SOURCE_CHANGED") {
                 throw IOException(prepared.failure)
             }
         }
 
         preparer.findPrepared(request)?.let { cached ->
-            if (cached.file.isFile && cached.file.canRead()) return cached.file
+            if (intact(cached)) return cached.file
         }
 
         if (target != null) {
-            val staged = occurrenceStageFile(chat, target.digest, exportName)
-            if (staged.isFile && fullHash(staged) == target.digest) {
-                val prepared = preparer.prepare(request.copy(source = staged))
-                if (prepared.failure == null || prepared.failure !in RECOVERABLE_FAILURES) {
-                    if (prepared.file.isFile && prepared.file.canRead()) return prepared.file
-                }
+            for (name in listOf(exportName, "repair-$exportName")) {
+                val staged = occurrenceStageFile(chat, target.digest, name)
+                if (staged.isFile && fullHash(staged) == target.digest) return staged
             }
         }
 
@@ -285,15 +337,19 @@ internal object ArchivalTransfer {
             ?: throw IllegalStateException("No recoverable object for this occurrence")
 
         // Never overwrite an existing local file that holds another occurrence's artifact.
-        val destination = if (!file.exists()) file else occurrenceStageFile(chat, remote, exportName)
-        ensureParent(destination)
-        if (!destination.isFile || fullHash(destination) != remote) {
-            if (!destination.exists()) remoteTransport.restoreMedia(remote, destination)
+        var destination = if (!file.exists() && chat.isCanonical(item.attachment, item.message)) file
+            else occurrenceStageFile(chat, remote, exportName)
+        if (destination.exists() && (!destination.isFile || fullHash(destination) != remote)) {
+            // Preserve the suspect file for any other reader. Repair into a separate bounded slot.
+            destination = occurrenceStageFile(chat, remote, "repair-$exportName")
         }
-        check(fullHash(destination) == remote)
+        ensureParent(destination)
+        if (!destination.exists()) remoteTransport.restoreMedia(remote, destination)
+        check(destination.isFile && fullHash(destination) == remote)
+        if (remote == target?.digest) return destination
         val prepared = preparer.prepare(request.copy(source = destination))
         if (prepared.failure in RECOVERABLE_FAILURES) throw IOException(prepared.failure)
-        check(prepared.file.isFile && prepared.file.canRead())
+        check(intact(prepared))
         return prepared.file
     }
 
@@ -304,9 +360,14 @@ internal object ArchivalTransfer {
         transport: ArchivalTransport,
         acceptsTarget: (Snapshot, File) -> Boolean
     ) {
+        require(message == null || chat.links.linked[message] == index)
         val file = chat.media[index]
         check(acceptsTarget(chat, file))
-        if (file.exists()) return
+        if (file.exists()) {
+            val digest = fullHash(file)
+            check(digest == chat.sourceDigest(index) || digest == chat.mediaDigest(index, message))
+            return
+        }
         ensureParent(file)
         val request = chat.archivalRequest(index, message)
         val target = chat.archivalTarget(index, message)
@@ -316,6 +377,7 @@ internal object ArchivalTransfer {
             .firstOrNull { it in remoteByDigest }
             ?: throw IllegalStateException("No recoverable object for this occurrence")
         if (!file.exists()) transport.restoreMedia(remote, file)
+        check(acceptsTarget(chat, file) && fullHash(file) == remote)
     }
 
     private fun candidateDigests(

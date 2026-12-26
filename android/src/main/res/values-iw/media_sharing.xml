@@ -1,0 +1,11 @@
+<resources>
+    <string name="share_progress">הכנת קבצים לשיתוף · %1$d מתוך %2$d</string>
+    <string name="share_offered">כדאי לבדוק באפליקציה שבחרת אם קבצים ⁦%1$d–%2$d⁩ מתוך %3$d נשמרו. אין ל־W2T אפשרות לאשר את השמירה.</string>
+    <string name="share_paused">להמשיך בשיתוף קבצים ⁦%1$d–%2$d⁩ מתוך %3$d?</string>
+    <string name="share_pause">השהיה</string>
+    <string name="share_resume">המשך</string>
+    <string name="share_repeat">שיתוף הקבוצה הזו שוב</string>
+    <string name="share_next">שיתוף הקבוצה הבאה</string>
+    <string name="share_need_space">יש לפנות מקום במכשיר ולנסות שוב.</string>
+    <string name="share_batch_failure">לא ניתן לשתף את הקבצים. יש לבדוק שקובצי המקור זמינים ולנסות שוב.</string>
+</resources>

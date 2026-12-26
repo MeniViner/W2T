@@ -60,23 +60,31 @@ internal object MediaTimestamps {
     val instant: Instant?, val offsetPresent: Boolean, val fromOriginal: Boolean
   )
 
-  fun readExifDate(exif: ExifInterface, zone: ZoneId, now: Long = System.currentTimeMillis()): ExifDate {
-    fun read(value: String?, offset: String?): Pair<Instant, Boolean>? {
-      val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-      val date = runCatching { LocalDateTime.parse(raw, localFormat) }.getOrNull() ?: return null
-      val trimmedOffset = offset?.trim()?.takeIf { it.isNotEmpty() }
-      val zoneOffset = trimmedOffset?.let { runCatching { ZoneOffset.of(it) }.getOrNull() }
-      val instant = if (zoneOffset != null) date.toInstant(zoneOffset) else date.atZone(zone).toInstant()
-      if (!ArchiveTimestampPolicy.plausible(instant.toEpochMilli(), now)) return null
-      return instant to (zoneOffset != null)
-    }
-    val original = read(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
-      exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
-    val digitized = if (original != null) null else read(
+  fun readExifDate(exif: ExifInterface, zone: ZoneId, now: Long = System.currentTimeMillis()): ExifDate =
+    exifDate(zone, now,
+      exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+      exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
       exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED),
       exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_DIGITIZED))
-    val chosen = original ?: digitized
-    return ExifDate(chosen?.first, chosen?.second ?: false, original != null)
+
+  internal fun exifDate(
+    zone: ZoneId, now: Long, original: String?, originalOffset: String?,
+    digitized: String?, digitizedOffset: String?
+  ): ExifDate {
+    fun read(value: String?, offset: String?, fromOriginal: Boolean): ExifDate? {
+      val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+      val date = runCatching { LocalDateTime.parse(raw, localFormat) }.getOrNull() ?: return null
+      val explicit = offset?.trim()?.takeIf { it.isNotEmpty() }
+      // An explicit offset can come from a camera in a different zone. Without one,
+      // neither a skipped local hour nor either side of a repeated hour is evidence.
+      val resolved = if (explicit != null) runCatching { ZoneOffset.of(explicit) }.getOrNull()
+        else zone.rules.getValidOffsets(date).singleOrNull()
+      val instant = date.toInstant(resolved ?: return null)
+      if (!ArchiveTimestampPolicy.plausible(instant.toEpochMilli(), now)) return null
+      return ExifDate(instant, explicit != null, fromOriginal)
+    }
+    return read(original, originalOffset, true) ?: read(digitized, digitizedOffset, false)
+      ?: ExifDate(null, false, false)
   }
 
   fun readExif(exif: ExifInterface, zone: ZoneId, requireOffset: Boolean = false): Instant? {

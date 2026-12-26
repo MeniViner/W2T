@@ -1,0 +1,18 @@
+<resources>
+
+    <plurals name="file_count">
+        <item quantity="one">%1$d קובץ</item>
+        <item quantity="two">%1$d קבצים</item>
+        <item quantity="other">%1$d קבצים</item>
+    </plurals>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d תיקייה</item>
+        <item quantity="two">%1$d תיקיות</item>
+        <item quantity="other">%1$d תיקיות</item>
+    </plurals>
+    <plurals name="item_count">
+        <item quantity="one">%1$d פריט</item>
+        <item quantity="two">%1$d פריטים</item>
+        <item quantity="other">%1$d פריטים</item>
+    </plurals>
+</resources>

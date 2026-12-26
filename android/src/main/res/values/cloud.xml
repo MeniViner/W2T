@@ -17,7 +17,7 @@
     <string name="cloud_drive_no_remote">No files yet</string>
     <string name="cloud_drive_download">Download to Files</string>
     <string name="cloud_drive_more">Show more</string>
-    <string name="cloud_drive_confirm_create">Media from existing and new imports will be backed up in a private Telegram channel. The password cannot be reset.</string>
+    <string name="cloud_drive_confirm_create">Enter the password for this Telegram backup. W2T cannot reset it.</string>
     <string name="cloud_drive_confirm_backup">Back up all saved chats and media. Keep the same chat password for future backups and recovery.</string>
     <string name="cloud_drive_confirm_restore">Restored chats will be added to your library.</string>
     <string name="cloud_drive_repeat">Repeat passphrase</string>
@@ -33,4 +33,9 @@
     <string name="cloud_scope">Leave blank for the main drive. Use A–Z, numbers or hyphens. Telegram can see the name.</string>
     <string name="cloud_play">Play</string>
     <string name="cloud_play_failed">Playback stopped. Check access and try again.</string>
+    <string name="cloud_drive_recovery_partial">Some chats could not be restored</string>
+    <string name="reader_match_position">%1$d of %2$d</string>
+    <string name="reader_match_previous">Previous match</string>
+    <string name="reader_match_next">Next match</string>
+    <string name="cloud_drive_missing">The archive previously connected to this account is unavailable.</string>
 </resources>

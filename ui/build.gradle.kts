@@ -76,6 +76,8 @@ kotlin {
 val composeResourcesWithLegacyCodes = tasks.register<Sync>("composeResourcesWithLegacyCodes") {
     from("src/commonMain/composeResources")
     from("src/commonMain/composeResources/values-id") { into("values-in") }
+    // Android 11 reports Hebrew as iw to Compose Multiplatform.
+    from("src/commonMain/composeResources/values-he") { into("values-iw") }
     into(layout.buildDirectory.dir("generated/composeResourcesWithLegacyCodes"))
 }
 

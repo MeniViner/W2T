@@ -8,6 +8,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalSettingsPolicyTest {
+    @Test fun hebrewFirstOnlyForANewInstallWithNoSelection() {
+        assertEquals("he", initialLanguage(10, 10, null))
+        assertEquals("system", initialLanguage(10, 11, null))
+        assertEquals("system", initialLanguage(10, 10, "system"))
+        assertEquals("en", initialLanguage(10, 10, "en"))
+        assertEquals("he", initialLanguage(10, 11, "he"))
+    }
+
     @Test fun restoredSettingsCannotStartAccountOrMaintenanceWork() {
         val prefs = UserPreferences(
             storageChatId = 42L, autoBackupEnabled = true, instantBackupEnabled = true,

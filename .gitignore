@@ -24,3 +24,5 @@ _chat.txt
 google-services.json
 *signing.properties
 *service-account*.json
+/firebase-tests/node_modules/
+*-debug.log

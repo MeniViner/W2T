@@ -1,0 +1,6 @@
+<resources>
+    <string name="archive_recovery_title">Find an existing backup</string>
+    <string name="recovery_switch">One backup contains %1$d conversations. The other channel is empty. Restore the conversations here and use their channel for future backups? The empty channel will remain in Telegram.</string>
+    <string name="archive_recovery_confirm">Restore and connect</string>
+    <string name="recovery_unavailable">Could not identify one safe backup. Your Telegram channels are unchanged.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="rc_files_stale">ייתכן שנתוני הענן אינם מעודכנים. אפשר לרענן אחרי הגיבוי הבא.</string>
+    <string name="rc_files_any">כל רמות ההגנה</string>
+    <string name="rc_files_plain">ללא הצפנה של W2T</string>
+    <string name="rc_files_undated">תאריך לא ידוע</string>
+    <string name="rc_files_free">פינוי מקום</string>
+    <string name="rc_files_confirm">להסיר עד &#x2066;%1$d&#x2069; עותקים מהמכשיר מתוך &#x2066;%2$d&#x2069; פריטים שנבחרו? הגיבוי של כל קובץ ייבדק שוב לפני הסרת העותק. אפשר לפנות עד %3$s. להורדה חוזרת נדרשת גישה לגיבוי בטלגרם.</string>
+    <string name="rc_files_freed">הוסרו מהמכשיר עותקים בנפח כולל של %1$s</string>
+    <string name="rc_files_chat">סינון לפי שיחה</string>
+</resources>

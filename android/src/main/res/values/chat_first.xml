@@ -17,14 +17,15 @@
     <string name="chat_date_fallback">Unknown date</string>
     <string name="chat_code">Error %1$d</string>
     <string name="chat_retry">Retry</string>
-    <string name="backup_ready">Media backed up to Telegram</string>
+    <string name="backup_ready">Chat backed up to Telegram</string>
     <string name="backup_waiting">Waiting for Telegram backup</string>
     <string name="backup_syncing">Backing up to Telegram</string>
     <string name="w_connecting">Connecting to Telegram</string>
     <string name="w_queued">Queued</string>
     <string name="w_unverified">No verified backup</string>
     <string name="w_auto">Automatic backup</string>
-    <string name="w_connect_backup">Media is backed up to a private Telegram channel</string>
+    <string name="media_protected">Encryption enabled for new media backups</string>
+    <string name="w_connect_backup">Connecting lets W2T use the Telegram API to automatically back up imported chats and media to a private channel in your account. Anyone with channel access can view media without W2T protection. W2T is independent of Telegram.</string>
     <string name="w_choose_name">Choose my name</string>
     <string name="w_voice">Voice message</string>
     <string name="w_filters_sort">Filter and sort</string>
@@ -32,4 +33,5 @@
     <string name="w_share_files">Share files</string>
     <string name="backup_file_count">%1$d / %2$d</string>
     <string name="empty_chats">No chats yet</string>
+    <string name="w_pending_only">Pending backup only</string>
 </resources>

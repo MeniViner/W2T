@@ -121,7 +121,8 @@ internal class AccountController<C : TelegramClient>(
                         }
                         is TelegramAuthState.WaitingForCode -> form.value = previous.copy(
                             step = OnboardingStep.CODE, codePhoneNumber = auth.phoneNumber,
-                            codeChannel = auth.channel, codeLength = auth.codeLength)
+                            codeChannel = auth.channel, codeLength = auth.codeLength,
+                            resendAtMillis = System.currentTimeMillis() + auth.resendTimeoutSeconds.coerceAtLeast(0) * 1000L)
                         is TelegramAuthState.WaitingForPassword -> form.value =
                             previous.copy(step = OnboardingStep.PASSWORD, passwordHint = auth.passwordHint)
                         TelegramAuthState.WaitingForEmailAddress ->
@@ -198,7 +199,14 @@ internal class AccountController<C : TelegramClient>(
         reconnect()
     }
     override fun submitCode(code: String) = submit { this.submitCode(code) }
-    override fun resendCode() = submit { this.resendCode(); form.update { it.copy(working = false) } }
+    override fun resendCode() {
+        val state = form.value
+        if (state.step != OnboardingStep.CODE || state.resendAtMillis > System.currentTimeMillis()) return
+        submit {
+            this.resendCode()
+            form.update { it.copy(working = false) }
+        }
+    }
     override fun submitPassword(password: String) = submit { this.submitPassword(password) }
     override fun submitEmail(email: String) = submit { submitEmailAddress(email.trim()) }
     override fun submitEmailCode(code: String) = submit { this.submitEmailCode(code) }

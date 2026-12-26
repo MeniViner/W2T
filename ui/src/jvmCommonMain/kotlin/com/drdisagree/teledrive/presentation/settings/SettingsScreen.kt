@@ -16,8 +16,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material3.FilterChip
+import com.drdisagree.teledrive.domain.model.AppLanguage
+import com.drdisagree.teledrive.resources.language_hebrew
+import com.drdisagree.teledrive.resources.language_english
+import com.drdisagree.teledrive.resources.language_system
+import com.drdisagree.teledrive.resources.settings_language
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.components.IconTooltip
@@ -77,6 +87,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
                 val capabilities = LocalPlatformCapabilities.current
                 val chatSettings = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
+                val language = LocalAppLanguageRow.current
                 val hiddenSections = buildSet {
                     if (chatSettings != null) addAll(listOf(SettingsSectionType.BACKUP,
                         SettingsSectionType.PLAYBACK,
@@ -93,6 +104,9 @@ fun SettingsScreen(
                         SettingsGroup {
                             group.forEach { section ->
                                 add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+                                if (section == SettingsSectionType.APPEARANCE && chatSettings != null && language != null) {
+                                    add { LanguageRow(language) }
+                                }
                             }
                         }
                     }
@@ -123,3 +137,41 @@ private val SECTION_GROUPS = listOf(
 )
 
 private val GROUP_GAP = 16.dp
+
+class AppLanguageRow(
+    val effective: AppLanguage,
+    val systemDefault: Boolean,
+    val openSystem: () -> Boolean,
+    val select: (AppLanguage) -> Unit
+)
+
+val LocalAppLanguageRow = staticCompositionLocalOf<AppLanguageRow?> { null }
+
+@Composable
+internal fun LanguageRow(language: AppLanguageRow) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val options = listOf(
+        AppLanguage.HEBREW to stringResource(Res.string.language_hebrew),
+        AppLanguage.ENGLISH to stringResource(Res.string.language_english)
+    )
+    val name = options.first { it.first == language.effective }.second
+    val label = if (language.systemDefault) stringResource(Res.string.language_system) + " · " + name else name
+    Column {
+        SectionRow(Icons.Filled.Language, stringResource(Res.string.settings_language), label) {
+            expanded = !expanded && !language.openSystem()
+        }
+        if (expanded) FlowRow(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { (choice, text) ->
+                FilterChip(
+                    selected = choice == language.effective,
+                    onClick = { expanded = false; language.select(choice) },
+                    label = { Text(text) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+        }
+    }
+}

@@ -56,13 +56,24 @@ internal fun Snapshot.downloadItems(captureEpoch: (Int) -> Long? = { null }): Li
         val date = resolvedOccurrenceDate(attachment, i, captureEpoch)
         val contentKey = sourceDigest(attachment).takeIf { it.length == 64 } ?: file.canonicalPath
         if (!seen.add(contentKey to date)) continue
-        add(ExportItem(file, date, row.sender))
+        add(ExportItem(file, date, row.sender, exportName(attachment)))
     }
     for (i in links.unlinked) {
         val file = media[i]
         if (!file.isFile) continue
         val contentKey = sourceDigest(i).takeIf { it.length == 64 } ?: file.canonicalPath
         if (!seen.add(contentKey to null)) continue
-        add(ExportItem(file, null, null))
+        add(ExportItem(file, null, null, exportName(i)))
     }
+}
+
+internal fun importNameKey(owner: String?) = "import-self/" + owner.orEmpty()
+
+// Compare display names only. Keep the exact source spelling for the reader.
+internal fun importedSelf(preference: String?, participants: Collection<String>): String? {
+    fun normalized(value: String) = java.text.Normalizer.normalize(
+        value.replace(marks, "").trim(), java.text.Normalizer.Form.NFC
+    ).lowercase(java.util.Locale.ROOT)
+    val wanted = preference?.let(::normalized)?.takeIf { it.isNotBlank() } ?: return null
+    return participants.distinct().singleOrNull { normalized(it) == wanted }
 }

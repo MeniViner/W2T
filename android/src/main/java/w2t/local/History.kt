@@ -204,7 +204,7 @@ internal fun History(back: () -> Unit) {
             }
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("⁨${row.optString("name")}⁩", style = type.titleMedium)
+                    Text("\u2068${row.optString("name")}\u2069", style = type.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(when {
                             deleted -> Icons.Rounded.Delete
@@ -254,7 +254,7 @@ internal fun History(back: () -> Unit) {
             onDismissRequest = { confirm = null },
             icon = { Icon(Icons.Rounded.Delete, null, tint = colors.error) },
             title = { Text(tr(R.string.w_delete)) },
-            text = { Text(tr(R.string.history_confirm, "⁨${row.optString("name")}⁩")) },
+            text = { Text(tr(R.string.history_confirm, "\u2068${row.optString("name")}\u2069")) },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr(R.string.w_cancel)) } },
             confirmButton = {
                 TextButton(colors = ButtonDefaults.textButtonColors(contentColor = colors.error), onClick = {

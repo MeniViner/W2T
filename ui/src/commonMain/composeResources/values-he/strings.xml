@@ -37,4 +37,10 @@
     <string name="common_category_other">אחר</string>
     <string name="common_category_photos">תמונות</string>
     <string name="common_category_videos">סרטונים</string>
+    <string name="common_cancel">ביטול</string>
+    <string name="common_clear">ניקוי</string>
+    <string name="common_select">בחירה</string>
+    <string name="common_content_description_selected">נבחר</string>
+    <string name="common_content_description_available_offline">זמין ללא חיבור לרשת</string>
+    <string name="common_content_description_favorite">מועדף</string>
 </resources>

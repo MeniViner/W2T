@@ -5,6 +5,24 @@ import org.junit.Test
 import java.time.Instant
 
 class OutputPolicyTest {
+    @Test fun savedConversationsUseStableCategoryFoldersAndKeepCollisionsSeparate() {
+        val first = availableConversationName("Family", emptyList())
+        val second = availableConversationName("family", listOf(first))
+        assertEquals("family (2)", second)
+        assertEquals("Family (3)", availableConversationName("Family", listOf(first, second)))
+        val combined = SaveOptions(folder = first, groupByType = true, conversationId = "family")
+        val separate = combined.copy(combineVisuals = false)
+        assertEquals(listOf("W2T", "Family", "Media"), combined.segments("image/jpeg"))
+        assertEquals(combined.segments("image/jpeg"), combined.segments("video/mp4"))
+        assertEquals("Photos", separate.segments("image/jpeg").last())
+        assertEquals("Videos", separate.segments("video/mp4").last())
+        assertEquals("Audio", separate.segments("audio/mpeg").last())
+        assertEquals("Voice notes", separate.segments("audio/opus").last())
+        assertEquals("GIFs", separate.segments("image/gif").last())
+        assertEquals("Stickers", separate.segments("image/webp").last())
+        assertEquals("Documents", separate.segments("application/pdf").last())
+    }
+
     @Test fun senderAndTypeAreLanguageStable() {
         val options = SaveOptions(sender = "משפחה / חברים: 2026", groupBySender = true, groupByType = true)
         val expected = listOf("W2T", "משפחה _ חברים_ 2026", "Media")

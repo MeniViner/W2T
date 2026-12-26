@@ -1,5 +1,9 @@
 package com.drdisagree.teledrive.presentation.onboarding.steps
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
+import com.drdisagree.teledrive.resources.a_api_intro
+import com.drdisagree.teledrive.resources.a_api_title
+import com.drdisagree.teledrive.presentation.onboarding.components.InlineApiGuide
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -44,12 +48,13 @@ internal fun CredentialsStep(
     var apiHash by remember { mutableStateOf("") }
     var showGuide by remember { mutableStateOf(false) }
 
+    val account = LocalAccountForm.current
     OnboardingPage(
         icon = Icons.Filled.Key,
-        title = stringResource(Res.string.onboarding_api_access),
-        description = stringResource(Res.string.onboarding_one_time_setup_keys)
+        title = stringResource(if (account) Res.string.a_api_title else Res.string.onboarding_api_access),
+        description = stringResource(if (account) Res.string.a_api_intro else Res.string.onboarding_one_time_setup_keys)
     ) {
-        FilledTonalButton(
+        if (account) InlineApiGuide() else FilledTonalButton(
             onClick = { showGuide = true },
             shapes = ButtonDefaults.shapes()
         ) {
@@ -61,7 +66,7 @@ internal fun CredentialsStep(
             Spacer(Modifier.size(8.dp))
             Text(stringResource(Res.string.onboarding_where_i_get_these))
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (account) 8.dp else 20.dp))
         OnboardingField(
             value = apiId,
             onChange = { apiId = it },

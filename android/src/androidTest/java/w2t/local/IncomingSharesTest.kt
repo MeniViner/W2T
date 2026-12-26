@@ -29,23 +29,27 @@ class IncomingSharesTest {
         }
     }
 
-    @Test fun textShareIsOfferedOnceAndRemainsANoteAfterRecreation() {
-        visible("Import from WhatsApp")
+    @Test fun plainTextWithoutATranscriptCannotOpenAGenericNoteOnRecreation() {
+        visible("Import chat")
         val text = "Synthetic W2T note"
         deliver {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        visible(text)
+        val rejected = ui.activity.getString(com.drdisagree.teledrive.R.string.share_invalid)
+        visible(rejected)
+        ui.onNodeWithText(text).assertDoesNotExist()
         ui.activityRule.scenario.recreate()
-        visible(text)
-        ui.onNodeWithContentDescription("Back").performClick()
-        visible("Import from WhatsApp")
+        visible(rejected)
+        ui.onNodeWithText(text).assertDoesNotExist()
+        ui.onNodeWithText(ui.activity.getString(com.drdisagree.teledrive.R.string.w_done)).performClick()
+        ui.onNodeWithText(rejected).assertDoesNotExist()
+        visible("Import chat")
         ui.onNodeWithText(text).assertDoesNotExist()
     }
 
     @Test fun deniedUriDoesNotBecomeAnImportOrNote() {
-        visible("Import from WhatsApp")
+        visible("Import chat")
         deliver {
             type = "application/zip"
             putExtra(Intent.EXTRA_STREAM, Uri.parse("content://w2t.invalid.sender/chat.zip"))
@@ -53,7 +57,7 @@ class IncomingSharesTest {
         }
         visible(ui.activity.getString(com.drdisagree.teledrive.R.string.share_invalid))
         ui.onNodeWithText(ui.activity.getString(com.drdisagree.teledrive.R.string.w_done)).performClick()
-        visible("Import from WhatsApp")
+        visible("Import chat")
         ui.onNodeWithText("Synthetic caption").assertDoesNotExist()
     }
 }

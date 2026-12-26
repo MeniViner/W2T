@@ -122,6 +122,18 @@ class StreamImportTest {
         assertFalse(out.exists())
     }
 
+    @Test fun lowSpaceAndChangedProviderLengthLeavePriorCommitUntouched() {
+        val committed = File(temp.root, "committed").apply { writeBytes(chat) }
+        fails("NO_SPACE") {
+            StreamImport(out, freeBytes = { 1L }).read(listOf(src("_chat.txt", chat)))
+        }
+        val archive = zip("_chat.txt" to chat)
+        fails("SOURCE_CHANGED") {
+            StreamImport(out).read(listOf(Source("export.zip", archive.size + 1L) { archive.inputStream() }))
+        }
+        assertArrayEquals(chat, committed.readBytes())
+    }
+
     @Test fun existingDestinationIsNeverOwnedOrRemoved() {
         out.mkdir()
         val existing = File(out, "existing").apply { writeBytes(media) }

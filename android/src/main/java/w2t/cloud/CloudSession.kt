@@ -16,17 +16,16 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import w2t.account.AccountSession
 import w2t.account.Authenticated
-import w2t.archive.TranscriptArchive
-import w2t.archive.ConversationIndex
+import w2t.archive.ArchiveCoordinator
+import w2t.archive.archiveScope
+import w2t.archive.occurrenceStageFile
 import w2t.drive.*
 import w2t.recovery.CloudChats
 import w2t.local.Snapshot
 import w2t.local.Library
-import w2t.local.messageFor
 import com.drdisagree.teledrive.core.telegram.TelegramException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 
 /** One message-to-media occurrence that must be shared, uploaded or saved. */
 internal data class ShareItem(val attachment: Int, val message: Int? = null)
@@ -53,6 +52,10 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
     private val prefs = app.getSharedPreferences("media-sync",0)
     private val mediaLock = Mutex()
     private var mediaJob: Job? = null
+    private var drainRequested = false
+    private var retryJob: Job? = null
+    private var discoveryRetry: Job? = null
+    private var discoveryAttempts = 0
     private var retryOnReconnect = false
     var encryptMedia by mutableStateOf(false)
         private set
@@ -74,14 +77,21 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
     var errorCode by mutableIntStateOf(0)
         private set
 
-    // Transcript archive for automatic conversation metadata backup (standard archive mode: no password)
-    private var transcriptArchive: TranscriptArchive? = null
-    private var conversationIndex: ConversationIndex? = null
-    private val transcriptLock = Mutex()
-    private fun scopeId(drive: BoundDrive) = scopeId(drive.drive)
-    private fun scopeId(drive: CloudDrive) =
-        MessageDigest.getInstance("SHA-256").digest("${drive.account}:${drive.chatId}:${drive.marker}".toByteArray())
-            .joinToString("") { "%02x".format(it) }
+    private var coordinator: ArchiveCoordinator? = null
+    private val settings by inject<com.drdisagree.teledrive.domain.repository.SettingsRepository>()
+    val google: w2t.firebase.GoogleSession = w2t.firebase.GoogleSession(app, viewModelScope, { settings },
+        attached = { bound != null && alive() },
+        changed = {
+            if (alive()) viewModelScope.launch {
+                job?.cancelAndJoin()
+                reset()
+                if (alive() && googleConnected()) discover()
+            }
+            revision++
+        }, refresh = { revision++ })
+    private fun googleConnected() = google.store != null
+
+    private fun scopeId(drive: BoundDrive) = archiveScope(drive.drive)
 
     fun setEncryption(enabled: Boolean) {
         val drive = bound ?: return
@@ -118,45 +128,70 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         }
     }
 
-    suspend fun removeBackups(drive: BoundDrive, items: List<BackupObject>) = viewModelScope.async {
-        check(!busy && !syncingMedia && bound === drive)
-        busy = true
+    suspend fun verifyBackup(drive: BoundDrive, item: BackupObject) = withContext(Dispatchers.IO) {
+        check(item.kind != "file")
+        val current = transport(drive)
+        val digest = item.file.sha256
+        mediaLock.withLock {
+            check(bound === drive && alive())
+            drive.inventory(fresh = true)
+            check(bound === drive && alive() && drive.mediaObject(digest) == item)
+        }
+        if (!current.verifiedMedia(digest)) current.checkMedia(digest)
+        check(bound === drive && alive() && drive.mediaObject(digest) == item)
+    }
+
+    var transferStage by mutableIntStateOf(R.string.rc2_preparing)
+        private set
+
+    suspend fun preview(drive: BoundDrive, digest: String): ByteArray? = withContext(Dispatchers.IO) {
+        mediaLock.withLock {
+            check(bound === drive && alive())
+            drive.thumbnail(digest).also { check(bound === drive && alive()) }
+        }
+    }
+
+    // Never show a title, participant or preview from a different account. Confirmation
+    // is tied to the exact selection and drive that were on screen when it was opened.
+    suspend fun unassigned(drive: BoundDrive): List<String> = withContext(Dispatchers.IO) {
+        if (bound !== drive || !alive()) return@withContext emptyList()
+        Library(app).unassignedImports(scopeId(drive)).map { it.conversationId }
+            .takeIf { bound === drive && alive() }.orEmpty()
+    }
+
+    fun adopt(drive: BoundDrive, ids: List<String>) = work {
+        check(bound === drive && alive())
+        val scope = scopeId(drive)
         try {
             withContext(Dispatchers.IO) {
-                mediaLock.withLock {
-                    val scope = scopeId(drive)
-                    for (item in items.distinctBy { it.messageId }) {
-                        check(bound === drive && alive())
-                        // A deleted backup can be shared by several chats. Revoke cache eligibility first.
-                        val changes = prefs.edit()
-                        if (item.kind != "file") {
-                            val library = Library(app)
-                            for (record in library.records()) {
-                                val owned = (record.digests() + record.archival()).any { it == item.file.sha256 }
-                                if (owned) {
-                                    library.preserveLocal(record,item.file.sha256)
-                                    changes.remove("verified/${record.conversationId}")
-                                }
-                            }
-                            changes.putBoolean("removed/$scope/${item.file.sha256}",true)
-                        }
-                        check(changes.commit())
-                        drive.remove(item)
-                    }
+                val library = Library(app)
+                for (id in ids.distinct()) {
+                    ensureActive()
+                    check(bound === drive && alive() && prefs.getString("binding", null) == scope)
+                    check(library.adoptImport(id, scope))
                 }
             }
         } finally {
-            busy = false
-            revision++
+            if (bound === drive && alive()) {
+                revision++
+                drain(drive)
+            }
         }
-    }.await()
+    }
 
     fun backupStatus(id: String): Int {
         val drive = bound
-        val binding = drive?.let { scopeId(it) } ?: prefs.getString("binding",null)
+        val binding = coordinator?.scope ?: prefs.getString("binding", null)
+        val text = Library.googleReceipt(prefs, id)
         return when {
-            binding != null && prefs.getString("verified/$id",null) == binding -> R.string.backup_ready
-            currentUpload == id -> R.string.backup_syncing
+            text == "text" -> R.string.backup_ready
+            text == "media" && drive == null && !busy -> R.string.google_media_saved
+            drive == null && google.syncing && prefs.contains("google-owner/$id") -> R.string.backup_syncing
+            binding != null && Library.archiveBlocked(prefs, binding, id) -> R.string.cloud_drive_recovery_partial
+            binding != null && (drive != null && alive() || drive == null && !alive()) &&
+                Library.hasCurrentReceipt(prefs, binding, id) -> R.string.backup_ready
+            waitingForNetwork && prefs.contains("pending/$binding/$id") -> R.string.backup_waiting
+            currentUpload == id -> transferStage
             drive == null && busy -> R.string.w_connecting
             drive == null && found == Discovery.Ambiguous -> R.string.cloud_drive_ambiguous
             drive == null && found == Discovery.Inaccessible -> R.string.cloud_drive_denied
@@ -164,203 +199,199 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
             drive == null && (passwordRequired || found is Discovery.Found) -> R.string.cloud_drive_unlock
             drive == null -> {
                 // "Local only" only when this conversation has no queued or pre-setup work.
-                val queued = prefs.contains("before-setup/$id") ||
-                    prefs.all.keys.any { it.startsWith("pending/") && it.endsWith("/$id") }
+                val queued = prefs.contains("before-setup/$id") || prefs.contains("pending/$binding/$id")
                 if (binding == null && !prefs.getBoolean("configured", false) && !queued) {
                     R.string.w_local
                 } else R.string.backup_waiting
             }
-            failedMedia && prefs.contains("pending/$binding/$id") -> R.string.chat_upload_failed
+            prefs.contains("pending/$binding/$id") && prefs.getBoolean("limited/pending/$binding/$id", false) ->
+                R.string.rc2_readback_limited
+            prefs.contains("pending/$binding/$id") && failedAttempt(
+                prefs.getInt("retry-count/pending/$binding/$id", 0),
+                prefs.getLong("retry-at/pending/$binding/$id", 0L)
+            ) -> R.string.chat_upload_failed
             prefs.contains("pending/$binding/$id") -> R.string.w_queued
             else -> R.string.w_unverified
         }
     }
 
     fun autoSync(chat: Snapshot) {
-        val drive = bound
-        if (drive != null) {
-            enqueue(chat, drive)
-        } else if (!prefs.getBoolean("configured",false)) {
-            prefs.edit().putBoolean("before-setup/${chat.conversationId}",true).apply()
-        } else {
-            val scope = prefs.getString("binding",null) ?: return
-            val id = "pending/$scope/${chat.conversationId}"
-            prefs.edit().putBoolean(id,true).putBoolean("secure/$id",
-                prefs.getBoolean("secure/$id",false) || prefs.getBoolean("protect/$scope",true)).apply()
+        // Library journals the target at local commit. An account change between commit
+        // and this callback must never assign a new destination or shorten a backoff.
+        if (!chat.saved) return
+        google.request()
+        val drive = bound ?: return
+        viewModelScope.launch {
+            val needed = withContext(Dispatchers.IO) { Library(app).pendingRevision(chat, scopeId(drive)) }
+            if (needed && bound === drive && alive()) drain(drive)
         }
     }
 
     fun enqueue(chat: Snapshot, target: BoundDrive? = bound) {
         val drive = target ?: return
         if (!chat.saved || !alive() || bound !== drive) return
-        val id = "pending/" + scopeId(drive) + "/" + chat.conversationId
-        prefs.edit().putBoolean(id,true).putBoolean("secure/$id",encryptMedia || prefs.getBoolean("secure/$id",false)).apply()
+        val scope = scopeId(drive)
+        val id = "pending/$scope/" + chat.conversationId
+        viewModelScope.launch {
+            if (!withContext(Dispatchers.IO) { Library(app).pendingRevision(chat, scope) }) return@launch
+            if (bound !== drive || !alive() || prefs.getString("binding", null) != scope ||
+                Library.archiveBlocked(prefs, scope, chat.conversationId)) return@launch
+            if ((coordinator?.waitUntil ?: 0L) > System.currentTimeMillis()) {
+                status = R.string.chat_wait
+                return@launch
+            }
+            check(prefs.edit().putBoolean(id, true)
+                .putBoolean("secure/$id", encryptMedia || prefs.getBoolean("secure/$id", false))
+                .putString("attempt-version/$id", java.util.UUID.randomUUID().toString())
+                .remove("retry-at/$id").remove("retry-count/$id").remove("limited/$id").commit())
+            revision++
+            drain(drive)
+        }
+    }
+
+    private fun transport(drive: BoundDrive): ArchivalTransport {
+        check(drive === bound && alive())
+        return checkNotNull(coordinator).transport
+    }
+
+    fun retryMedia() {
+        val drive = bound ?: return
+        val session = coordinator ?: return
+        if (session.waitUntil > System.currentTimeMillis()) {
+            status = R.string.chat_wait
+            return
+        }
+        if (session.partial) {
+            if (!syncingMedia) work {
+                session.attach {
+                    status = if (session.partial) R.string.cloud_drive_recovery_partial else 0
+                    revision++
+                    drain(drive)
+                }
+            }
+            return
+        }
+        val prefix = "retry-at/pending/${scopeId(drive)}/"
+        val changes = prefs.edit()
+        for (key in prefs.all.keys.filter { it.startsWith(prefix) }) {
+            val entry = key.removePrefix("retry-at/")
+            changes.remove(key).remove("retry-count/$entry").remove("limited/$entry")
+        }
+        changes.apply()
         drain(drive)
     }
 
-    private fun transport(drive: BoundDrive): ArchivalTransport = object : ArchivalTransport {
-        override suspend fun inventory(): List<BackupObject> = mediaLock.withLock {
-            check(bound === drive && alive())
-            drive.inventory().also { check(bound === drive && alive()) }
-        }
-        override suspend fun syncMedia(source: File, digest: String, encrypted: Boolean, originalMillis: Long?) =
-            mediaLock.withLock {
-                check(bound === drive && alive())
-                drive.syncMedia(source, digest, encrypted, originalMillis)
-            }
-        override suspend fun checkMedia(digest: String) = mediaLock.withLock {
-            check(bound === drive && alive())
-            drive.checkMedia(digest)
-        }
-        override suspend fun restoreMedia(digest: String, target: File) = mediaLock.withLock {
-            check(bound === drive && alive())
-            drive.restoreMedia(digest, target)
+    private fun scheduleNextDrain(drive: BoundDrive, prefix: String) {
+        retryJob?.cancel()
+        val session = coordinator ?: return
+        val next = prefs.all.keys.asSequence().filter {
+            it.startsWith(prefix) && !Library.archiveBlocked(prefs, session.scope, it.removePrefix(prefix))
+        }.map { maxOf(session.waitUntil, prefs.getLong("retry-at/$it", 0L)) }.minOrNull() ?: return
+        if (next == Long.MAX_VALUE) return
+        retryJob = viewModelScope.launch {
+            delay((next - System.currentTimeMillis()).coerceAtLeast(100))
+            if (bound === drive && alive()) drain(drive)
         }
     }
 
-    private fun occurrenceStageFile(chat: Snapshot, digest: String, name: String): File {
-        val cacheRoot = File(app.cacheDir, "chat-media/${chat.dir.name}").canonicalFile
-        val clean = name.replace('\\', '/').substringAfterLast('/')
-            .replace(Regex("[\\u0000-\\u001f\\u007f]"), "").trim().trim('.', ' ')
-            .takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "attachment"
-        val dir = File(cacheRoot, ".occurrences/$digest").canonicalFile
-        require(dir.toPath().startsWith(cacheRoot.toPath()))
-        return File(dir, clean).canonicalFile.also { require(it.parentFile == dir) }
+    var waitingForNetwork by mutableStateOf(false)
+        private set
+
+    private fun networkAllowed(): Boolean {
+        val manager = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            (!prefs.getBoolean(UNMETERED, false) ||
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
     }
 
-    suspend fun backupFile(drive: BoundDrive, file: File) = viewModelScope.async {
-        check(!busy && !syncingMedia && bound === drive)
-        val protect = encryptMedia
-        busy = true
-        try {
-            withContext(Dispatchers.IO) {
-                check(bound === drive && alive() && file.isFile)
-                val library = Library(app)
-                val preparer = ArchivalTransfer.boundPreparer(app)
-                val wire = transport(drive)
-                val sourceDigest = fullHash(file)
-                val located = runCatching {
-                    library.records().firstNotNullOfOrNull { record ->
-                        val index = library.attachments(record).firstOrNull { it.second == file }?.first
-                            ?: return@firstNotNullOfOrNull null
-                        index to library.open(record)
-                    }
-                }.getOrNull()
-                val digests = located?.let { (index, chat) ->
-                    if (index !in chat.media.indices) null else {
-                        ArchivalTransfer.backupAttachment(
-                            chat, index, protect, wire, preparer, library::recordArchival
-                        )
-                    }
-                } ?: run {
-                    wire.syncMedia(file, sourceDigest, protect, null)
-                    wire.checkMedia(sourceDigest)
-                    listOf(sourceDigest)
-                }
-                val edits = prefs.edit()
-                val scope = scopeId(drive)
-                for (digest in digests) edits.remove("removed/$scope/$digest")
-                edits.remove("removed/$scope/$sourceDigest").apply()
-            }
-        } finally {
-            busy = false
-            revision++
-        }
-    }.await()
+    fun resumeQueue() {
+        if (!alive() || busy) return
+        val drive = bound
+        if (drive != null) drain(drive)
+        else if (active?.user?.id == prefs.getLong("activating", 0L)) discover()
+    }
 
-    fun retryMedia() { bound?.let { drain(it) } }
+    fun networkChanged() {
+        if (google.failed) google.request()
+        if (bound == null || !alive()) return
+        if (!networkAllowed()) {
+            waitingForNetwork = true
+            retryJob?.cancel()
+            mediaJob?.cancel()
+        } else if (waitingForNetwork) {
+            waitingForNetwork = false
+            bound?.let(::drain)
+        }
+    }
 
     private fun drain(drive: BoundDrive) {
-        if (mediaJob?.isActive == true) return
-        mediaJob = viewModelScope.launch {
+        waitingForNetwork = !networkAllowed()
+        if (waitingForNetwork) return
+        if (mediaJob?.isActive == true) {
+            drainRequested = true
+            return
+        }
+        val authenticated = active ?: return
+        val session = coordinator ?: return
+        val scope = scopeId(drive)
+        fun sameAccount() = bound === drive && active === authenticated && alive()
+        val prefix = "pending/$scope/"
+        mediaJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             syncingMedia = true
-            failedMedia = false
+            fun unresolved() = session.partial || prefs.all.keys.any {
+                it.startsWith(prefix) && failedAttempt(prefs.getInt("retry-count/$it", 0), prefs.getLong("retry-at/$it", 0))
+            }
+            failedMedia = unresolved()
+            retryOnReconnect = false
             try {
                 withContext(Dispatchers.IO) { runCatching { w2t.save.ArchiveMediaPreparer(app).trim() } }
-                val scope = scopeId(drive)
-                val prefix = "pending/$scope/"
-                val wire = transport(drive)
-                val preparer = ArchivalTransfer.boundPreparer(app)
-                while (bound === drive && alive()) {
-                    val entry = prefs.all.keys.firstOrNull { it.startsWith(prefix) } ?: break
-                    var keepPending = false
-                    withContext(Dispatchers.IO) {
-                        val library = Library(app)
-                        val record = library.records().singleOrNull { it.conversationId == entry.removePrefix(prefix) }
-                        if (record != null) {
-                            val snapshot = library.open(record)
-                            currentUpload = record.conversationId
+                do {
+                    drainRequested = false
+                    session.drain({ verified, total -> verifiedCount = verified; totalCount = total }) { entry, version, transfer ->
+                        val id = entry.removePrefix(prefix)
+                        val attempt = ArchiveAttempt(prefs, scope, entry, version, ::sameAccount)
+                        run process@{
+                            if (!attempt.valid()) return@process
+                            transferStage = R.string.rc2_preparing
+                            currentUpload = id
+                            totalCount = 0
                             verifiedCount = 0
-                            totalCount = snapshot.media.size
-                            val encrypted = prefs.getBoolean("secure/$entry", encryptMedia) || encryptMedia
-                            val result = ArchivalTransfer.syncConversation(
-                                snapshot = snapshot,
-                                encrypted = encrypted,
-                                transport = wire,
-                                preparer = preparer,
-                                acceptsTarget = library::acceptsTarget,
-                                occurrenceStageFile = ::occurrenceStageFile,
-                                isLocalRemoved = { convId, slot ->
-                                    prefs.getBoolean("local-removed/$convId/$slot", false)
-                                },
-                                isRemoteRemoved = { digest ->
-                                    prefs.getBoolean("removed/$scope/$digest", false)
-                                },
-                                recordArchival = library::recordArchival,
-                                publishVerified = { convId, rev ->
-                                    library.publishVerified(convId, rev, scope)
-                                },
-                                onProgress = { verified, total ->
-                                    verifiedCount = verified
-                                    totalCount = total
+                            try {
+                                val result = transfer()
+                                if (!sameAccount()) return@process
+                                if (result?.complete == true) {
+                                    if (result.newlyReady && !prefs.contains(entry)) {
+                                        android.widget.Toast.makeText(app, R.string.backup_ready, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                    return@process
                                 }
-                            )
-
-                            // Also backup transcript archive and register with conversation index
-                            // Safe ordering: upload archive -> verify -> publish index -> verify -> mark backed up
-                            val transcriptBackedUp = backupTranscriptAndIndex(snapshot)
-                            if (!transcriptBackedUp) {
-                                keepPending = true // Preserve pending on transcript archive failure
-                            }
-
-                            keepPending = result.keepPending || !transcriptBackedUp
-                            if (result.recoverableFailure) failedMedia = true
-                            if (result.newlyReady) withContext(Dispatchers.Main) {
-                                android.widget.Toast.makeText(app, R.string.backup_ready, android.widget.Toast.LENGTH_SHORT).show()
-                                revision++
+                                withContext(Dispatchers.IO) { attempt.incomplete(result, System.currentTimeMillis()) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                withContext(Dispatchers.IO) { attempt.failed(e, System.currentTimeMillis()) }
+                                if (attempt.valid() && e is TelegramException && e.code == 408 && !e.isRateLimit)
+                                    retryOnReconnect = true
                             }
                         }
+                        if (sameAccount() && prefs.contains(entry)) failedMedia = true
                     }
-                    if (!keepPending) prefs.edit().remove(entry).remove("secure/$entry").apply()
+                } while (drainRequested && sameAccount())
+                if (sameAccount()) failedMedia = unresolved()
+            } finally {
+                if (mediaJob === coroutineContext[Job]) {
+                    syncingMedia = false
+                    currentUpload = null
+                    revision++
+                    if (sameAccount() && !waitingForNetwork) scheduleNextDrain(drive, prefix)
                 }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                retryOnReconnect = e is TelegramException && e.code == 408 && !e.isRateLimit
-                failedMedia = true
             }
-            finally { syncingMedia = false; currentUpload = null; revision++ }
-        }
-    }
-
-    /**
-     * Backs up the transcript archive and registers it with the conversation index.
-     * Returns true if both operations succeed, false otherwise.
-     * Safe ordering: upload archive -> verify -> publish index -> verify -> mark backed up
-     */
-    private suspend fun backupTranscriptAndIndex(snapshot: Snapshot): Boolean = transcriptLock.withLock {
-        val archive = transcriptArchive ?: return false
-        val index = conversationIndex ?: return false
-        val label = archive.backup(snapshot)
-        if (label == null) return false // No transcript to back up (should not happen for saved chats)
-
-        // Verify the uploaded archive content matches (archive.backup already does this)
-        // Register with conversation index (creates new index document, uploads, verifies)
-        val registered = index.register(snapshot.conversationId, label)
-        return registered
+        }.also { it.start() }
     }
 
     suspend fun filesForShare(chat: Snapshot, items: List<ShareItem>): List<File> =
-        withContext(Dispatchers.IO) { items.map { resolveShare(chat, it) }.distinctBy { it.path } }
+        withContext(Dispatchers.IO) { items.map { resolveShare(chat, it) } }
 
     suspend fun archivalFile(chat: Snapshot, attachment: Int, message: Int? = null): File =
         withContext(Dispatchers.IO) { resolveShare(chat, ShareItem(attachment, message)) }
@@ -378,8 +409,23 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
             transport = bound?.let(::transport),
             preparer = ArchivalTransfer.boundPreparer(app),
             acceptsTarget = library::acceptsTarget,
-            occurrenceStageFile = ::occurrenceStageFile
+            occurrenceStageFile = { snapshot, digest, name -> occurrenceStageFile(app, snapshot, digest, name) }
         )
+    }
+
+    suspend fun videoStream(chat: Snapshot, index: Int, row: Int?): Pair<BoundDrive, BackupObject>? {
+        val drive = bound ?: return null
+        val expected = chat.mediaDigest(index, row) ?: return null
+        if (!alive() || !withContext(Dispatchers.IO) {
+                Library(app).acceptsTarget(chat, chat.media[index])
+            }) return null
+        val objectRef = withContext(Dispatchers.IO) {
+            mediaLock.withLock {
+                check(bound === drive && alive())
+                drive.mediaObject(expected)
+            }
+        }
+        return objectRef?.takeIf { alive() && drive === bound }?.let { drive to it }
     }
 
     fun restoreMedia(chat: Snapshot, index: Int, message: Int? = null, done: (File) -> Unit) {
@@ -408,7 +454,7 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
                     if (it == com.drdisagree.teledrive.core.telegram.TelegramConnectionState.READY &&
                         current === active && alive() && !busy) {
                         if (bound == null && status == R.string.chat_lookup_failed) discover()
-                        else if (failedMedia && retryOnReconnect) retryMedia()
+                        else if (failedMedia && retryOnReconnect) bound?.let(::drain)
                     }
                 }
             }
@@ -423,12 +469,27 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         viewModelScope.launch {
             account.authenticated.collect { next ->
                 active = null
+                if (next != null && prefs.getString("binding", null) != prefs.getString("account-binding/${next.user.id}", null) &&
+                    prefs.all.keys.any { it.startsWith("account-binding/") }) {
+                    prefs.edit().remove("binding").apply()
+                }
+                revision++
                 job?.cancelAndJoin()
                 reset()
                 driveName = ""
+                if (account.authenticated.value !== next) return@collect
                 active = next
                 if (next != null) {
-                    if (!prefs.getBoolean("locked", false)) prefs.edit().putBoolean("resume",true).apply()
+                    val id = next.user.id
+                    val previous = prefs.getLong("lock-owner", 0L)
+                    val locked = prefs.getBoolean("archive-locked/$id", false) ||
+                        (prefs.getBoolean("locked", false) && (previous == 0L || previous == id))
+                    val changes = prefs.edit()
+                    if (locked) changes.putBoolean("locked", true).putLong("lock-owner", id)
+                        .putBoolean("archive-locked/$id", true).remove("resume").remove("activating")
+                    else changes.remove("locked").remove("lock-owner").putBoolean("resume",true)
+                        .putLong("activating", id)
+                    check(changes.commit())
                     discover()
                 }
             }
@@ -436,12 +497,20 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
     }
 
     private suspend fun reset() {
+        retryJob?.cancel()
+        retryJob = null
+        discoveryRetry?.cancel()
+        discoveryRetry = null
+        discoveryAttempts = 0
         mediaJob?.cancelAndJoin()
         mediaJob = null
+        drainRequested = false
         currentUpload = null
         encryptMedia = false
         passwordRequired = false
         failedMedia = false
+        waitingForNetwork = false
+        retryOnReconnect = false
         folders.stop()
         queue.detach()
         bound?.close()
@@ -450,10 +519,8 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         index.detach()
         found = null
         status = 0
-        transcriptLock.withLock {
-            transcriptArchive = null
-            conversationIndex = null
-        }
+        coordinator = null
+        recoveryChoice = null
     }
 
     override fun onCleared() {
@@ -462,6 +529,35 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         index.detach()
         bound?.close()
         runBlocking { queue.detach() }
+    }
+
+    private fun awaitingOwner(account: Authenticated) {
+        synchronized(prefs) {
+            if (account === active && prefs.getLong("activating", 0L) == account.user.id) {
+                check(prefs.edit().remove("activating").commit())
+            }
+        }
+    }
+
+    private fun retryDiscovery(account: Authenticated, error: Exception) {
+        if (error is MediaPasswordRequired || error is WritePaused && error.until == null ||
+            error is TelegramException && error.code in listOf(401, 403, 404)) {
+            awaitingOwner(account)
+            return
+        }
+        if (discoveryAttempts >= 6) return
+        val now = System.currentTimeMillis()
+        val requested = when (error) {
+            is WritePaused -> (error.until ?: now) - now
+            is TelegramException -> (error.retryAfterSeconds ?: 0) * 1000L
+            else -> 0L
+        }
+        val timeout = maxOf(2_000L shl discoveryAttempts++, requested)
+        discoveryRetry?.cancel()
+        discoveryRetry = viewModelScope.launch {
+            delay(timeout)
+            if (active === account && alive() && bound == null) { discoveryRetry = null; discover() }
+        }
     }
 
     private fun work(pass: CharArray? = null, failure: Int = R.string.cloud_drive_error, action: suspend (Authenticated) -> Unit) {
@@ -479,6 +575,15 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (active !== current || !alive()) return@launch
+                if (e is TelegramException && e.isRateLimit) {
+                    val until = System.currentTimeMillis() + (e.retryAfterSeconds ?: 60) * 1000L
+                    val accountWait = "discover-until/${current.user.id}"
+                    val changes = prefs.edit().putLong(accountWait, maxOf(prefs.getLong(accountWait, 0L), until))
+                    coordinator?.let { changes.putLong("server-until/${it.scope}", maxOf(it.waitUntil, until)) }
+                    check(changes.commit())
+                }
                 status = when (e) {
                     is WritePaused -> R.string.chat_wait
                     is UncertainWrite -> R.string.chat_pending
@@ -489,6 +594,7 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
                     }
                     else -> failure
                 }
+                if (failure == R.string.chat_lookup_failed) retryDiscovery(current, e)
             } finally {
                 pass?.fill('0')
                 busy = false
@@ -521,76 +627,197 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         discover()
     }
 
-    fun discover() = work(failure = R.string.chat_lookup_failed) { current ->
+    fun reconnect() {
+        if (!alive() || busy) return
+        val current = active ?: return
+        check(prefs.edit().remove("locked").remove("lock-owner")
+            .remove("archive-locked/${current.user.id}").putBoolean("resume", true)
+            .putLong("activating", current.user.id).commit())
+        discover()
+    }
+
+    fun discover(): Unit = work(failure = R.string.chat_lookup_failed) { current ->
+        discoveryRetry?.cancel()
+        discoveryRetry = null
         found = null
         val id = current.user.id
+        val wait = prefs.getLong("discover-until/$id", 0L)
+        val binding = prefs.getString("account-binding/$id", null)
+        if (binding != null) {
+            // Until a new discovery and reconciliation completes, the old receipt
+            // cannot certify the current remote archive or authorize local eviction.
+            check(prefs.edit().putStringSet("unavailable/$binding", setOf("*")).commit())
+            revision++
+        }
+        val earliest = maxOf(wait, binding?.let { prefs.getLong("server-until/$it", 0L) } ?: 0L)
+        if (earliest > System.currentTimeMillis()) {
+            status = R.string.chat_wait
+            discoveryRetry?.cancel()
+            discoveryRetry = viewModelScope.launch {
+                delay((earliest - System.currentTimeMillis()).coerceAtLeast(100))
+                if (active === current && alive() && bound == null) { discoveryRetry = null; discover() }
+            }
+            return@work
+        }
         val dir = File(app.noBackupFilesDir, "cloud-v2/$id")
         val session = writes ?: withContext(Dispatchers.IO) {
             val secret = key(dir)
             try {
                 AccountWrites(id, TdCloudWire(current.client, driveName), dir, secret,
-                    alive = { active === current && alive() }, scope = driveName)
+                    alive = { active === current && alive() }, scope = driveName,
+                    destinationSlot = prefs.getString("recovery-slot/$id", null).orEmpty())
             } finally { secret.fill(0) }
         }
         writes = session
         val result = withContext(Dispatchers.IO) { session.discover() }
+        if (result == Discovery.Missing && !google.mayInitializeDrive()) {
+            found = Discovery.Inaccessible
+            awaitingOwner(current)
+            status = R.string.cloud_drive_missing
+            return@work
+        }
+        if (result is Discovery.Found && prefs.contains("google-pair/" + archiveScope(result.drive)) &&
+            google.store == null) {
+            found = result
+            awaitingOwner(current)
+            return@work
+        }
+        val known = prefs.getString("account-binding/$id", null)
+        if (known != null && (result == Discovery.Missing ||
+                result is Discovery.Found && archiveScope(result.drive) != known)) {
+            awaitingOwner(current)
+            found = Discovery.Inaccessible
+            status = R.string.cloud_drive_missing
+            return@work
+        }
         found = result
         val account = checkNotNull(source)
-        if (result is Discovery.Found && prefs.getString("binding",null) == scopeId(result.drive)
+        if (result is Discovery.Found && prefs.getString("binding",null) == archiveScope(result.drive)
             && account.remembered.baseFile.exists()) {
             val drive = withContext(Dispatchers.IO) {
                 val key = KeystoreManager().decrypt(account.remembered.readFully())
                 try { session.resume(result.drive,key) } finally { key.fill(0) }
             }
-            attach(drive)
-        } else if (allowAutomaticBinding(result, prefs.getBoolean("configured",false),
+            try { attach(drive) } catch (e: Exception) { drive.close(); throw e }
+        } else if (allowAutomaticBinding(result, prefs.contains("account-binding/$id") ||
+                (prefs.getBoolean("configured", false) && !prefs.all.keys.any { it.startsWith("account-binding/") }),
                 prefs.getBoolean("locked",false),passwordRequired)) {
             // Only initialize a new channel on first setup. Never replace a missing known drive.
             bind(session, charArrayOf(), result == Discovery.Missing)
+        } else {
+            awaitingOwner(current)
         }
     }
 
-    private suspend fun attach(drive: BoundDrive) {
-        if (!alive()) { drive.close(); return }
-        val scope = scopeId(drive)
-        val protectUploads = prefs.getBoolean("protect/$scope", drive.canEncrypt)
-        val changes = prefs.edit().remove("locked").putBoolean("resume",true).putString("binding",scope)
-            .putBoolean("protect/$scope",protectUploads)
-        if (!prefs.getBoolean("configured",false)) {
-            for (entry in prefs.all.keys.filter { it.startsWith("before-setup/") }) {
-                changes.remove(entry).putBoolean("pending/$scope/" + entry.substringAfter('/'),true)
-            }
-            changes.putBoolean("configured",true)
-        }
-        // Recover interrupted imports only for the same binding, never after an account switch.
-        if (prefs.getString("binding",null) == scope) {
-            val waiting = withContext(Dispatchers.IO) {
-                val library = Library(app)
-                library.records().filter(library::waiting)
-            }
-            for (record in waiting) {
-                val id = record.conversationId
-                val owner = record.meta.optString("backupScope")
-                if (owner == scope && !prefs.contains("pending/$scope/$id")) {
-                    changes.putBoolean("pending/$scope/$id",true)
+    var recoveryChoice by mutableStateOf<RecoveryChoice?>(null)
+        private set
+    data class RecoveryChoice(val prior: String?, val replacement: String, val count: Int)
+    fun dismissRecovery() { recoveryChoice = null }
+
+    suspend fun mayFindArchive(drive: BoundDrive?): Boolean = withContext(Dispatchers.IO) {
+        alive() && bound === drive && !prefs.getBoolean("locked", false) &&
+            (drive?.standard == true || found == Discovery.Ambiguous) &&
+            Library(app).emptyForRecovery()
+    }
+
+    /** A false negative from an older title search may leave two sealed channels.
+     * Only an empty client and exactly one readable alternative can move, with consent.
+     * Repeat the complete check on confirmation. Never create, delete or combine channels. */
+    fun findArchive(confirmed: RecoveryChoice? = null) = work(failure = R.string.recovery_unavailable) { user ->
+        val old = bound
+        val prior = old?.let(::scopeId)
+        val account = user.user.id
+        val current = { active === user && alive() && bound === old }
+        check(confirmed == null || confirmed == recoveryChoice)
+        recoveryChoice = null
+        check(!syncingMedia && mayFindArchive(old))
+        check(System.currentTimeMillis() >= maxOf(prefs.getLong("discover-until/$account", 0L),
+            prefs.getLong("server-until/$prior", 0L)))
+        val result = withContext(Dispatchers.IO) {
+            val library = Library(app)
+            val wire = TdCloudWire(user.client)
+            val targets = wire.verifiedAlternatives(account)
+            check(targets.size == 2 && targets.distinctBy { it.chatId }.size == 2)
+            check(old == null || old.drive in targets)
+            val session = checkNotNull(writes)
+            val choices = targets.mapNotNull { candidate ->
+                session.inspectStandard(candidate).use { inspected ->
+                    if (inspected.onlySeal()) return@use null
+                    check(candidate != old?.drive)
+                    val scope = scopeId(inspected)
+                    val scratch = File(app.cacheDir, "recovery-index/$scope")
+                    val catalog = w2t.archive.ConversationIndex(inspected.chats, scratch).catalog()
+                    check(!catalog.unknownDamage && catalog.conflicts.isEmpty())
+                    val entries = catalog.entries.values.filterNot { it.deleted }
+                    check(entries.isNotEmpty())
+                    val archive = w2t.archive.TranscriptArchive(inspected.chats, scratch)
+                    for (entry in entries) {
+                        check(current())
+                        val document = catalog.objects.getValue(entry.history.first())
+                        checkNotNull(archive.readForInstall(entry.conversationId, document)).use { restored ->
+                            check(library.validateArchiveRecord(entry.conversationId, restored.name, restored.record))
+                        }
+                    }
+                    candidate to RecoveryChoice(prior, scope, entries.size)
                 }
             }
+            val (candidate, choice) = choices.single()
+            check(current() && library.emptyForRecovery())
+            if (confirmed != null) {
+                check(choice == confirmed)
+                val dir = File(app.noBackupFilesDir, "cloud-v2/$account")
+                val deviceKey = key(dir)
+                try {
+                    val selected = AccountWrites(account, wire, dir, deviceKey, current,
+                        destinationSlot = choice.replacement)
+                    selected.rememberRecovery(candidate)
+                } finally { deviceKey.fill(0) }
+                check(old == null || old.onlySeal())
+                library.selectRecovery(account, prior, choice.replacement, current)
+            }
+            choice
         }
-        if (!alive()) { drive.close(); return }
-        changes.apply()
-        bound = drive
-        found = Discovery.Found(drive.drive)
-        passwordRequired = false
-        encryptMedia = protectUploads
-
-        // Initialize transcript archive and conversation index for automatic conversation metadata backup
-        transcriptLock.withLock {
-            val scratch = File(app.noBackupFilesDir, "transcript-archive")
-            transcriptArchive = TranscriptArchive(drive.chats, scratch)
-            conversationIndex = ConversationIndex(drive.chats, scratch)
+        check(current())
+        if (confirmed == null) recoveryChoice = result
+        else {
+            reset()
+            if (active === user && alive()) {
+                // work() serializes actions. Begin discovery only once this one has returned.
+                viewModelScope.launch { yield(); if (active === user && alive() && !busy) discover() }
+            }
         }
+    }
 
-        drain(drive)
+    private suspend fun attach(drive: BoundDrive, saveKey: Boolean = false) {
+        val authenticated = active
+        val user = google.store
+        fun sameAccount() = active === authenticated && alive() && authenticated?.user?.id == drive.drive.account &&
+            google.store === user && user?.active() != false
+        if (!sameAccount()) { drive.close(); return }
+        val text = google.link(drive, checkNotNull(authenticated).user, ::sameAccount)
+        check(sameAccount())
+        if (saveKey) rememberKey(drive)
+        ArchiveCoordinator(app, drive, mediaLock, text, ::sameAccount).attach { session ->
+            check(sameAccount())
+            coordinator = session
+            session.onStage = { stage ->
+                if (sameAccount() && coordinator === session) transferStage = when (stage) {
+                    "upload" -> R.string.rc2_uploading
+                    "verify" -> R.string.rc2_verifying
+                    else -> R.string.rc2_preparing
+                }
+            }
+            if (session.partial) status = R.string.cloud_drive_recovery_partial
+            bound = drive
+            google.request()
+            found = Discovery.Found(drive.drive)
+            discoveryAttempts = 0
+            discoveryRetry?.cancel()
+            passwordRequired = false
+            encryptMedia = session.protectUploads
+            revision++
+            drain(drive)
+        }
     }
 
     fun open(pass: CharArray, create: Boolean) = work(pass, if (create) R.string.chat_create_failed else R.string.chat_unlock_failed) {
@@ -598,10 +825,10 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
     }
 
     private suspend fun bind(session: AccountWrites, pass: CharArray, create: Boolean) {
+        if (create) check(google.mayInitializeDrive())
         val drive = withContext(Dispatchers.IO) { session.open(pass, create) }
         try {
-            rememberKey(drive)
-            attach(drive)
+            attach(drive, saveKey = true)
         } catch (e: Exception) {
             drive.close()
             throw e
@@ -626,7 +853,11 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
     fun lock() = work {
         val drive = bound?.drive
         val session = writes
-        prefs.edit().putBoolean("locked",true).remove("resume").remove("binding").apply()
+        val id = it.user.id
+        val changes = prefs.edit().putBoolean("locked", true).putLong("lock-owner", id)
+            .putBoolean("archive-locked/$id", true).remove("resume").remove("binding")
+        prefs.getString("binding", null)?.let { changes.putString("signed-out-scope", it) }
+        check(changes.commit())
         source?.remembered?.delete()
         reset()
         writes = session
@@ -646,6 +877,7 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
 
     fun sync(pass: CharArray, restore: Boolean, refresh: () -> Unit) = work(pass) {
         val drive = checkNotNull(bound)
+        check(google.store == null && !prefs.contains("google-pair/" + scopeId(drive)))
         val chats = CloudChats(app, drive.chats, drive.identity)
         val changed = if (restore) chats.restore(pass) else chats.backup(pass)
         if (restore) refresh()
@@ -665,3 +897,7 @@ internal fun allowAutomaticBinding(result: Discovery, configured: Boolean, locke
         else -> false
     }
 }
+
+
+// A server-directed wait alone is not a failed attempt. Terminal failures have no timer.
+internal fun failedAttempt(retryCount: Int, retryAt: Long) = retryCount > 0 || retryAt == Long.MAX_VALUE

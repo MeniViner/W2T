@@ -43,7 +43,8 @@ fun FolderGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    checked: Boolean = selected
+    checked: Boolean = selected,
+    details: String? = null
 ) {
     Column(
         modifier = modifier
@@ -109,7 +110,7 @@ fun FolderGridItem(
                 }
             }
             Text(
-                text = folder.contentsLabel(),
+                text = details ?: folder.contentsLabel(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

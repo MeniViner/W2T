@@ -22,7 +22,7 @@
     <string name="w_discardbody">The temporary transcript and attachments will be removed. Original files and saved copies are unchanged.</string>
     <string name="w_keepbody">Save the chat and attachments as a separate local version?</string>
     <string name="w_remove">Remove from library</string>
-    <string name="w_removebody">Remove this local version and its attachments? Files exported to the device remain.</string>
+    <string name="w_removebody">Move this conversation to Trash on this device?</string>
     <string name="w_filters">Search and filters</string>
     <string name="w_media">Media</string>
     <string name="w_all">All</string>
@@ -83,4 +83,8 @@
     <string name="w_temporary">Temporary preview · Keep to read later</string>
     <string name="w_notify">Allow notifications to follow the export in the background.</string>
     <string name="w_folder_open">Open output folder</string>
+    <string name="w_chat_trash">Trash on this device</string>
+    <string name="w_chat_restore">Restore</string>
+    <string name="w_chat_removed">This chat was removed. To read it again, restore it from Trash if it is available.</string>
+    <string name="w_chat_move_to_trash">Move to Trash</string>
 </resources>

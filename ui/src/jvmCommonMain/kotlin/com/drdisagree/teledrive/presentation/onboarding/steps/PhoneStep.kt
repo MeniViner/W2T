@@ -1,5 +1,8 @@
 package com.drdisagree.teledrive.presentation.onboarding.steps
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
+import com.drdisagree.teledrive.resources.a_phone
+import com.drdisagree.teledrive.resources.a_phone_full
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -63,7 +66,11 @@ internal fun PhoneStep(
     OnboardingPage(
         icon = Icons.Filled.PhoneAndroid,
         title = stringResource(Res.string.onboarding_number),
-        description = stringResource(Res.string.onboarding_phone_number_telegram_account)
+        description = stringResource(when {
+            !LocalAccountForm.current -> Res.string.onboarding_phone_number_telegram_account
+            manual || callingCode.isEmpty() -> Res.string.a_phone_full
+            else -> Res.string.a_phone
+        })
     ) {
         if (!manual) {
             CountryField(
@@ -81,14 +88,14 @@ internal fun PhoneStep(
                 national = entry.filter { it.isDigit() }
             },
             label = stringResource(Res.string.onboarding_phone_number),
-            supportingText = if (manual) {
+            supportingText = if (manual && !LocalAccountForm.current) {
                 stringResource(Res.string.onboarding_include_country_code_like)
             } else {
                 null
             },
             keyboardType = KeyboardType.Phone,
             enabled = !working,
-            prefix = "+$callingCode"
+            prefix = "\u2066+$callingCode\u2069"
         )
         ErrorAndAction(
             working = working,

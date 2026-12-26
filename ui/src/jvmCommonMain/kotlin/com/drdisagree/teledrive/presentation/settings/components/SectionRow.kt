@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
@@ -26,6 +27,16 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+    SectionRow(
+        section.icon, stringResource(section.titleRes),
+        if (com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current == null)
+            stringResource(section.subtitleRes) else null,
+        onClick
+    )
+}
+
+@Composable
+internal fun SectionRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -43,7 +54,7 @@ internal fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = section.icon,
+                imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -51,9 +62,9 @@ internal fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
-            if (com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current == null) Text(
-                text = stringResource(section.subtitleRes),
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

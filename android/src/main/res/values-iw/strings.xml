@@ -1,0 +1,71 @@
+<resources>
+
+    <string name="app_name">W2T</string>
+
+
+    <string name="common_actions">פעולות נוספות</string>
+    <string name="common_back">חזרה</string>
+    <string name="common_download">הורדה</string>
+    <string name="common_free_space">פינוי מקום</string>
+    <string name="common_move_trash">העברה לאשפה</string>
+    <string name="common_rename">שינוי שם</string>
+    <string name="common_rename_file">שינוי שם הקובץ</string>
+    <string name="common_upload">העלאה</string>
+
+
+    <string name="note_edit_action">עריכת טקסט</string>
+
+
+    <string name="transfer_error_decryption_failed">פענוח הקובץ נכשל</string>
+    <string name="transfer_error_download_ended">ההורדה הסתיימה לפני שהושלמה</string>
+    <string name="transfer_error_download_stalled">ההורדה הפסיקה להגיב</string>
+    <string name="transfer_error_downloaded_missing">הקובץ שהורד חסר</string>
+    <string name="transfer_error_file_record_missing">רשומת הקובץ חסרה</string>
+    <string name="transfer_error_key_missing">מפתח ההצפנה חסר. יש לשחזר אותו בהגדרות.</string>
+    <string name="transfer_error_local_file_gone">הקובץ המקומי אינו זמין</string>
+    <string name="transfer_error_no_file_reference">חסר קישור לקובץ</string>
+    <string name="transfer_error_no_local_copy">אין עותק מקומי להעלאה</string>
+    <string name="transfer_error_no_remote_copy">אין עותק בענן</string>
+    <string name="transfer_error_save_failed">לא ניתן לשמור את ההורדה</string>
+    <string name="transfer_error_verify_failed">הקובץ שהורד שונה מהמקור. כדאי להוריד אותו שוב.</string>
+    <string name="transfer_error_unexpected">ההעברה הופסקה עקב שגיאה. כדאי לנסות שוב.</string>
+    <string name="transfer_error_destination_full">אין מספיק מקום ביעד ההורדה. נדרש נפח של %1$s.</string>
+    <string name="transfer_error_cache_full">אין מספיק מקום לקבצים הזמניים של W2T. נדרש נפח של %1$s.</string>
+    <string name="transfer_error_upload_ended">ההעלאה הסתיימה לפני שהושלמה</string>
+    <string name="transfer_error_upload_stalled">ההעלאה הפסיקה להגיב</string>
+    <string name="transfer_error_upload_damaged">הקובץ שהועלה שונה מהמקור. כדאי להעלות אותו שוב.</string>
+
+
+    <string name="notification_backup_complete">הגיבוי הושלם</string>
+    <string name="notification_backup_summary">גובו %1$d מתוך %2$d קבצים</string>
+    <string name="notification_channel_backup">גיבוי</string>
+    <string name="notification_channel_backup_desc">התקדמות הגיבוי ותוצאותיו</string>
+    <string name="notification_channel_failures">תקלות</string>
+    <string name="notification_channel_failures_desc">העברות וגיבויים שנכשלו</string>
+    <string name="notification_channel_transfers">העברות</string>
+    <string name="notification_channel_transfers_desc">התקדמות ההעלאות וההורדות</string>
+    <string name="notification_channel_updates">עדכוני האפליקציה</string>
+    <string name="notification_channel_updates_desc">הודעה כשגרסה חדשה זמינה</string>
+    <string name="notification_download_failed">ההורדה נכשלה</string>
+    <string name="notification_downloading_many">הורדת %1$d מתוך %2$d קבצים</string>
+    <string name="notification_downloading_one">מתבצעת הורדת קובץ</string>
+    <string name="notification_publish_progress">עודכנו %1$d מתוך %2$d קבצים</string>
+    <string name="notification_publish_waiting">ההעברה הושהתה עקב מגבלה של טלגרם ותתחדש בעוד %1$s</string>
+    <string name="notification_free_up_space_title">פינוי מקום</string>
+    <string name="notification_free_up_space_running">הסרת עותקים מקומיים של קבצים שגובו</string>
+    <string name="notification_publish_title">שמירת שינויים בטלגרם</string>
+    <string name="notification_transfer_and_more">%1$s ועוד %2$d</string>
+    <string name="notification_transferring_many">העברת %1$d מתוך %2$d קבצים</string>
+    <string name="notification_transfers_active">מתבצעת העברה</string>
+    <string name="notification_update_message">%1$s בגרסה %2$s זמינה להורדה</string>
+    <string name="notification_update_skip">דילוג על גרסה זו</string>
+    <string name="notification_update_title">עדכון זמין</string>
+    <string name="notification_upload_failed">ההעלאה נכשלה</string>
+    <string name="notification_upload_damaged">הקובץ שהועלה פגום</string>
+    <string name="notification_streaming_title">הזרמת %1$s</string>
+    <string name="notification_streaming_stop">עצירה</string>
+    <string name="notification_channel_streaming">הזרמה</string>
+    <string name="notification_channel_streaming_desc">מידע על סרטון שמתנגן באפליקציה אחרת</string>
+    <string name="notification_uploading_many">העלאת %1$d מתוך %2$d קבצים</string>
+    <string name="notification_uploading_one">מתבצעת העלאת קובץ</string>
+</resources>

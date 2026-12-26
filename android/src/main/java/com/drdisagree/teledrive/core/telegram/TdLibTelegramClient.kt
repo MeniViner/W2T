@@ -257,6 +257,76 @@ class TdLibTelegramClient(
 
     internal val driveUpdates = updates.asSharedFlow()
 
+    // Keep contact access separate from driveRequest. Only small photos of a bounded set of
+    // regular, already known contacts can be requested after an explicit user gesture.
+    private val photoRequests = Mutex()
+    private var photosAfter = 0L
+
+    internal suspend fun contactPhotos(owner: Long, query: String, current: () -> Boolean): PhotoResult =
+        photoRequests.withLock {
+            val generation = driveGeneration()
+            val session = checkNotNull(client)
+            fun active() = current() && session === client && generation == driveGeneration()
+            suspend fun <T : TdApi.Object> read(call: TdApi.Function<T>): T {
+                check(active())
+                val result = sendVia(session, call)
+                check(active())
+                return result
+            }
+            if (System.currentTimeMillis() < photosAfter) return@withLock PhotoResult.Wait
+            val directory = object : ContactDirectory {
+                override suspend fun search(query: String): List<Long> =
+                    read(TdApi.SearchContacts(query, CONTACT_LIMIT)).userIds.take(CONTACT_LIMIT)
+
+                override suspend fun contact(id: Long): Contact? {
+                    val user = read(TdApi.GetUser(id))
+                    if (user.id != id || !user.isContact || !user.haveAccess ||
+                        user.type !is TdApi.UserTypeRegular || user.isSupport) return null
+                    val name = listOf(user.firstName, user.lastName).joinToString(" ").trim()
+                    return Contact(name, user.usernames?.activeUsernames?.firstOrNull(), user.phoneNumber) {
+                        val photo = user.profilePhoto
+                        val small = photo?.small
+                        val limit = PHOTO_BYTES.toLong()
+                        if (small == null || small.id <= 0 || small.size !in 0..limit ||
+                            small.expectedSize !in 0..limit) {
+                            photo?.minithumbnail?.data
+                        } else {
+                            val before = read(TdApi.GetFile(small.id))
+                            check(before.id == small.id)
+                            val claims = fileClaimCount(small.id)
+                            val temporary = !before.local.isDownloadingCompleted && !before.local.isDownloadingActive &&
+                                before.local.downloadedSize == 0L && !isFileClaimed(small.id)
+                            fun exclusive() = runCatching { active() }.getOrDefault(false) &&
+                                !isFileClaimed(small.id) && fileClaimCount(small.id) == claims
+                            if (!temporary && !before.local.isDownloadingCompleted) photo.minithumbnail?.data
+                            else withPhotoPreview(temporary, ::exclusive, discardLocal = {
+                                // DeleteFile only drops TDLib's local file, never a Telegram message.
+                                if (exclusive()) read(TdApi.DeleteFile(small.id))
+                            }) {
+                                val file = if (!temporary) before else try {
+                                    read(TdApi.DownloadFile(small.id, THUMBNAIL_PRIORITY, 0, limit, true))
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    if (exclusive()) session.send(TdApi.CancelDownloadFile(small.id, false)) {}
+                                    throw cancelled
+                                }
+                                if (file.id != small.id || !file.local.isDownloadingCompleted ||
+                                    file.size !in 1..limit) photo.minithumbnail?.data
+                                else read(TdApi.ReadFilePart(file.id, 0, file.size)).data
+                                    .takeIf { it.size.toLong() == file.size }
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                PhotoLookup(owner, ::active, directory).find(query)
+            } catch (failure: TelegramException) {
+                if (!failure.isRateLimit) throw failure
+                photosAfter = System.currentTimeMillis() + ((failure.retryAfterSeconds ?: 60).toLong() + 1) * 1000
+                PhotoResult.Wait
+            }
+        }
+
     internal fun driveGeneration(): Int {
         check(optedIn() && !signingOut && client != null && _authState.value == TelegramAuthState.Ready)
         return clientGeneration
@@ -266,6 +336,7 @@ class TdLibTelegramClient(
         val call: TdApi.Object = request
         when (call) {
             is TdApi.GetMe, is TdApi.SearchChatsOnServer, is TdApi.SearchChats, is TdApi.GetChat,
+            is TdApi.LoadChats, is TdApi.GetChats,
             is TdApi.GetSupergroup, is TdApi.GetSupergroupFullInfo, is TdApi.GetSupergroupMembers,
             is TdApi.GetChatHistory, is TdApi.GetMessage, is TdApi.GetFile, is TdApi.DownloadFile,
             is TdApi.ReadFilePart, is TdApi.GetFileDownloadedPrefixSize,

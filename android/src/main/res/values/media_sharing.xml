@@ -1,0 +1,11 @@
+<resources>
+    <string name="share_progress">Preparing %1$d of %2$d files</string>
+    <string name="share_offered">Check files %1$d–%2$d of %3$d in the receiving app. W2T cannot confirm that it saved them.</string>
+    <string name="share_paused">Resume sharing files %1$d–%2$d of %3$d?</string>
+    <string name="share_pause">Pause</string>
+    <string name="share_resume">Resume</string>
+    <string name="share_repeat">Share this batch again</string>
+    <string name="share_next">Share next batch</string>
+    <string name="share_need_space">Free some space on this device and try again.</string>
+    <string name="share_batch_failure">Could not share these files. Check that the originals are available and try again.</string>
+</resources>

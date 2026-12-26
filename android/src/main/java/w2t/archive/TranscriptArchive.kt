@@ -3,9 +3,15 @@ package w2t.archive
 import com.drdisagree.teledrive.core.common.*
 import java.io.File
 import java.io.IOException
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.OutputStream
+import w2t.cloud.fullHash
+import w2t.local.MAX_SOURCE_BYTES
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import w2t.cloud.CloudDocuments
@@ -28,6 +34,9 @@ internal class TranscriptArchive(
     private val MAX_SIZE = 32L * 1024 * 1024 // 32 MB max for transcript archive
 
     companion object {
+        private const val V2 = 0x57325432 // W2T2
+        private const val RECORD_LIMIT = 16 * 1024 * 1024
+        private const val V2_LIMIT = MAX_SOURCE_BYTES + RECORD_LIMIT + 4096
         private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
             .digest(bytes).joinToString("") { "%02x".format(it) }
         private suspend fun sha256File(file: File): String = withContext(Dispatchers.IO) {
@@ -96,6 +105,11 @@ internal class TranscriptArchive(
      * Creates a portable transcript archive from a committed conversation snapshot.
      * Returns the archive label (SHA-256 of the serialized archive) if successful, null if transcript is missing.
      */
+    internal data class Source(
+        val snapshot: Snapshot, val transcriptText: String?, val recordText: String,
+        val capturedHash: String? = null
+    )
+
     suspend fun backup(snapshot: Snapshot): String? = withContext(Dispatchers.IO) {
         val transcriptFile = snapshot.transcript
         if (!transcriptFile.isFile) return@withContext null
@@ -103,12 +117,20 @@ internal class TranscriptArchive(
         val recordFile = File(snapshot.dir, "record.json")
         if (!recordFile.isFile) return@withContext null
 
-        // Read transcript text
-        val transcriptText = transcriptFile.readText()
-        val transcriptHash = sha256(transcriptText.toByteArray())
+        backup(Source(snapshot, null, recordFile.readText(), fullHash(transcriptFile)))
+    }
 
-        // Read record.json
-        val recordText = recordFile.readText()
+    suspend fun backup(source: Source, noteTranscript: suspend (String) -> Unit = {}): String? = withContext(Dispatchers.IO) {
+        val (snapshot, text, recordText) = source
+        val size = text?.toByteArray()?.size?.toLong() ?: snapshot.transcript.length()
+        if (size > MAX_SOURCE_BYTES || recordText.length > RECORD_LIMIT) return@withContext null
+        // A transcript with no parsed rows cannot be a large merged history.
+        if (size > MAX_SIZE && snapshot.messages.isEmpty()) return@withContext null
+        if (size > 2L * 1024 * 1024 || recordText.length > 256 * 1024 ||
+            snapshot.archivalOccurrences.size > 256) return@withContext streamBackup(source, size, noteTranscript)
+        val transcriptText = text ?: snapshot.transcript.readText()
+        val transcriptHash = sha256(transcriptText.toByteArray())
+        if (source.capturedHash != null && source.capturedHash != transcriptHash) return@withContext null
         val recordHash = sha256(recordText.toByteArray())
 
         // Build portable archive payload with full metadata
@@ -121,7 +143,7 @@ internal class TranscriptArchive(
             dayFirst = snapshot.dayFirst,
             transcriptHash = transcriptHash,
             transcriptText = transcriptText,
-            transcriptFile = transcriptFile.name,
+            transcriptFile = snapshot.transcript.name,
             recordHash = recordHash,
             recordJson = recordText,
             revision = snapshot.hash,
@@ -154,7 +176,7 @@ internal class TranscriptArchive(
         // Serialize to JSON - fully deterministic (no timestamps in identity)
         val archiveJson = serializePayload(payload)
         val archiveBytes = archiveJson.toByteArray()
-        if (archiveBytes.size > MAX_SIZE) return@withContext null
+        if (archiveBytes.size > MAX_SIZE) return@withContext streamBackup(source, size, noteTranscript)
 
         // Label is SHA-256 of the serialized archive content (content-addressable)
         val label = sha256(archiveBytes)
@@ -162,23 +184,9 @@ internal class TranscriptArchive(
         // Ensure scratch directory exists
         ensureScratchDir()
 
-        // Write to unique temporary file and upload
-        val tempFile = File(scratch, "transcript-${label}-${UUID.randomUUID()}.tmp")
-        try {
-            tempFile.writeBytes(archiveBytes)
-            documents.upload(label, tempFile)
-            // Verify upload
-            val verifyFile = File(scratch, "transcript-${label}-verify-${UUID.randomUUID()}.tmp")
-            try {
-                documents.download(label, verifyFile)
-                require(verifyFile.readBytes().contentEquals(archiveBytes)) { "Upload verification failed" }
-            } finally {
-                verifyFile.delete()
-            }
-            label
-        } finally {
-            tempFile.delete()
-        }
+        noteTranscript(label)
+        documents.writeAndVerify(label, archiveBytes, scratch)
+        label
     }
 
     private fun serializePayload(payload: ArchivePayload): String {
@@ -227,199 +235,151 @@ internal class TranscriptArchive(
         return json.toString()
     }
 
-    private fun parsePayload(json: org.json.JSONObject): ArchivePayload? {
-        return try {
-            ArchivePayload(
-                conversationId = json.getString("conversationId"),
-                title = json.getString("title"),
-                aliases = json.getJSONArray("aliases").toList(),
-                participants = json.getJSONArray("participants").toList(),
-                zone = json.getString("zone"),
-                dayFirst = json.getBoolean("dayFirst"),
-                transcriptHash = json.getString("transcriptHash"),
-                transcriptText = json.getString("transcript"),
-                transcriptFile = json.getString("transcriptFile"),
-                recordHash = json.getString("recordHash"),
-                recordJson = json.getString("record"),
-                revision = json.getString("revision"),
-                digests = json.getJSONArray("digests").toList(),
-                archivalDigests = json.getJSONArray("archivalDigests").toList(),
-                archivalTimes = json.getJSONArray("archivalTimes").toLongList(),
-                archivalOrigins = json.getJSONArray("archivalOrigins").toList(),
-                archivalOccurrences = (0 until json.getJSONArray("archivalOccurrences").length()).mapNotNull { i ->
-                    try {
-                        val o = json.getJSONArray("archivalOccurrences").getJSONObject(i)
-                        ArchivalOccurrence(
-                            key = o.getString("key"),
-                            attachment = o.getInt("attachment"),
-                            sourceDigest = o.getString("sourceDigest"),
-                            archivalDigest = o.getString("archivalDigest"),
-                            epochMillis = o.getLong("epochMillis"),
-                            origin = o.getString("origin"),
-                            precision = o.getString("precision"),
-                            zone = o.getString("zone"),
-                            embeddedMillis = o.optLong("embeddedMillis").takeIf { it > 0 },
-                            outcome = o.getString("outcome"),
-                            verified = o.getBoolean("verified"),
-                            failure = o.optString("failure").takeIf { it.isNotBlank() },
-                            policy = o.getInt("policy"),
-                            offsetPresent = o.getBoolean("offsetPresent")
-                        )
-                    } catch (_: Exception) { null }
-                },
-                mediaPaths = json.getJSONArray("mediaPaths").toList(),
-                mediaCount = json.getInt("mediaCount")
-            )
-        } catch (_: Exception) { null }
+    // V2 has one bounded UTF-8 record followed by the exact transcript bytes. Its content
+    // address covers both. The encrypted cloud document and immutable index are unchanged.
+    private suspend fun streamBackup(source: Source, size: Long, noteTranscript: suspend (String) -> Unit): String? {
+        ensureScratchDir()
+        val snapshot = source.snapshot
+        val meta = source.recordText.toByteArray()
+        if (meta.size !in 1..RECORD_LIMIT || size < 1) return null
+        val staged = File.createTempFile("archive-", ".v2", scratch)
+        try {
+            val text = source.transcriptText
+            val expected = source.capturedHash ?: text?.let { sha256(it.toByteArray()) }
+                ?: fullHash(snapshot.transcript)
+            DataOutputStream(staged.outputStream().buffered()).use { output ->
+                output.writeInt(V2)
+                output.writeUTF(snapshot.conversationId)
+                output.writeUTF(snapshot.hash)
+                output.writeUTF(snapshot.transcript.name)
+                output.writeUTF(expected)
+                output.writeInt(meta.size)
+                output.write(meta)
+                output.writeLong(size)
+                val digest = MessageDigest.getInstance("SHA-256")
+                val input = text?.byteInputStream() ?: snapshot.transcript.inputStream()
+                java.security.DigestInputStream(input, digest).use {
+                    if (it.copyTo(output, 128 * 1024) != size) return null
+                }
+                if (digest.digest().joinToString("") { "%02x".format(it) } != expected) return null
+            }
+            if (staged.length() > V2_LIMIT) return null
+            val label = fullHash(staged)
+            noteTranscript(label)
+            documents.verifyStaged(label, staged, scratch, index = false, streamed = true)
+            return label
+        } finally {
+            staged.delete()
+        }
     }
 
-    private fun org.json.JSONArray.toList(): List<String> = (0 until length()).map { optString(it) }.filter { it.isNotBlank() }
-
-    private fun org.json.JSONArray.toLongList(): List<Long> = (0 until length()).map { optLong(it) }
-
-    /**
-     * Restores a transcript archive to the target directory.
-     * Returns true if restored, false if not found or validation fails.
-     *
-     * Restore process:
-     * 1. Download archive from cloud
-     * 2. Validate schema, magic, hashes, identity, safe paths
-     * 3. Restore into isolated staging directory
-     * 4. Validate restored content
-     * 5. Atomically publish to target (only if valid)
-     * 6. Failed restore leaves existing content intact
-     */
-    suspend fun restore(label: String, targetDir: File): Boolean = withContext(Dispatchers.IO) {
-        ensureScratchDir()
-
-        val tempFile = File(scratch, "transcript-${label}-restore-${UUID.randomUUID()}.tmp")
-        try {
-            documents.download(label, tempFile)
-        } catch (_: Exception) {
-            return@withContext false
+    class RestoredRecord(
+        private val text: String?, val name: String, val record: org.json.JSONObject, val recordText: String,
+        private val file: File? = null, val transcriptDigest: String = sha256(requireNotNull(text).toByteArray())
+    ) : java.io.Closeable {
+        val transcript: String get() = text ?: requireNotNull(file).readText()
+        fun copyTranscriptTo(output: OutputStream) {
+            if (file != null) file.inputStream().use { it.copyTo(output, 128 * 1024) }
+            else output.write(requireNotNull(text).toByteArray())
         }
+        override fun close() { file?.delete() }
+    }
 
-        val archiveText: String
+    private fun readStream(input: DataInputStream, expectedId: String?): RestoredRecord? {
+        val id = input.readUTF()
+        if (!archiveConversationId.matches(id) || expectedId != null && expectedId != id) return null
+        val revision = input.readUTF()
+        val fileName = input.readUTF()
+        val hash = input.readUTF()
+        if (!archiveDigest.matches(hash)) return null
+        val length = input.readInt()
+        if (length !in 1..RECORD_LIMIT) return null
+        val meta = ByteArray(length).also(input::readFully).toString(Charsets.UTF_8)
+        val record = org.json.JSONObject(meta)
+        if (record.optString("conversationId", id) != id || record.optString("hash") != revision) return null
+        val path = if (expectedId == null) sanitizeFileName(fileName) else record.optString("transcript")
+        if (!safeArchivePath(path) || path == "record.json" || path.substringAfterLast('/') != fileName) return null
+        val size = input.readLong()
+        if (size !in 1..MAX_SOURCE_BYTES) return null
+        val file = File.createTempFile("recovery-", ".txt", scratch)
+        var retained = false
         try {
-            archiveText = tempFile.readText()
+            val count = file.outputStream().use { input.copyTo(it, 128 * 1024) }
+            if (count != size || fullHash(file) != hash) return null
+            return RestoredRecord(null, path, record, meta, file, hash).also { retained = true }
         } finally {
-            tempFile.delete()
+            if (!retained) file.delete()
         }
+    }
 
-        // Parse and validate schema
-        val json: org.json.JSONObject
+    suspend fun readForInstall(
+        conversationId: String, document: w2t.cloud.CloudDocument
+    ): RestoredRecord? = if (document.bytes != null && document.bytes !in 1..V2_LIMIT) null
+        else read(document.label, document.download, conversationId)
+
+    private suspend fun read(
+        label: String,
+        download: suspend (File) -> Unit,
+        expectedId: String? = null
+    ): RestoredRecord? = withContext(Dispatchers.IO) {
+        if (!archiveDigest.matches(label)) return@withContext null
+        ensureScratchDir()
+        val temp = File(scratch, "transcript-${UUID.randomUUID()}.tmp")
         try {
-            json = org.json.JSONObject(archiveText)
+            download(temp)
+            if (temp.length() !in 4..V2_LIMIT || fullHash(temp) != label) return@withContext null
+            DataInputStream(temp.inputStream().buffered()).use {
+                if (it.readInt() == V2) return@withContext readStream(it, expectedId)
+            }
+            if (temp.length() > MAX_SIZE) return@withContext null
+            val bytes = temp.readBytes()
+            val json = org.json.JSONObject(bytes.toString(Charsets.UTF_8))
+            if (json.optString("magic") != MAGIC) return@withContext null
+            val id = json.getString("conversationId")
+            val text = json.getString("transcript")
+            val meta = json.getString("record")
+            if (!archiveConversationId.matches(id) ||
+                (expectedId != null && id != expectedId) ||
+                sha256(text.toByteArray()) != json.getString("transcriptHash") ||
+                sha256(meta.toByteArray()) != json.getString("recordHash")) return@withContext null
+            val record = org.json.JSONObject(meta)
+            if (record.optString("conversationId", id) != id) return@withContext null
+            val name = json.optString("transcriptFile", "chat.txt")
+            if (expectedId == null) return@withContext RestoredRecord(text, sanitizeFileName(name), record, meta)
+            val path = record.optString("transcript")
+            if (!safeArchivePath(path) || path == "record.json" ||
+                (name != path && name != path.substringAfterLast('/')) ||
+                record.optString("hash") != json.getString("revision")) return@withContext null
+            RestoredRecord(text, path, record, meta)
+        } catch (_: org.json.JSONException) {
+            null
+        } finally {
+            temp.delete()
+        }
+    }
+
+    suspend fun restore(label: String, targetDir: File): Boolean = withContext(Dispatchers.IO) {
+        val restored = try {
+            read(label, { documents.download(label, it) })
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
-            return@withContext false
-        }
-        if (json.getString("magic") != MAGIC) return@withContext false
-
-        // Validate transcript hash
-        val expectedTranscriptHash = json.getString("transcriptHash")
-        val transcriptText = json.getString("transcript")
-        val actualTranscriptHash = sha256(transcriptText.toByteArray())
-        if (actualTranscriptHash != expectedTranscriptHash) return@withContext false
-
-        // Validate record hash
-        val expectedRecordHash = json.getString("recordHash")
-        val recordText = json.getString("record")
-        val actualRecordHash = sha256(recordText.toByteArray())
-        if (actualRecordHash != expectedRecordHash) return@withContext false
-
-        // Verify label matches content (content-addressable integrity)
-        val actualLabel = sha256(archiveText.toByteArray())
-        if (actualLabel != label) return@withContext false
-
-        // Parse full payload (backward compatible: old archives lack extended fields)
-        val payload = parsePayload(json)
-        val archiveConversationId = payload?.conversationId ?: json.optString("conversationId")
-        if (archiveConversationId.isBlank()) return@withContext false
-
-        // Validate conversation identity matches (label was derived from content, so any
-        // conversation can theoretically share content; restore should validate the record)
-        val recordJson = try {
-            org.json.JSONObject(recordText)
-        } catch (_: Exception) {
-            return@withContext false
-        }
-        val recordConversationId = recordJson.optString("conversationId")
-        if (recordConversationId.isNotBlank() && recordConversationId != archiveConversationId) {
-            return@withContext false
-        }
-
-        // Write files to isolated staging area first (never touch target before validation)
+            null
+        } ?: return@withContext false
         val stagingDir = File(targetDir, ".restore-${UUID.randomUUID()}")
         try {
             if (!stagingDir.mkdirs()) return@withContext false
-
-            val transcriptFileName = payload?.transcriptFile
-                ?: json.optString("transcriptFile", "chat.txt")
-            // Prevent path traversal - sanitize filename
-            val safeTranscriptFileName = sanitizeFileName(transcriptFileName)
-
-            // Write transcript and record to staging
-            File(stagingDir, safeTranscriptFileName).writeText(transcriptText)
+            File(stagingDir, restored.name).outputStream().use(restored::copyTranscriptTo)
+            val recordText = if (restored.record.has("transcript") &&
+                restored.record.optString("transcript") != restored.name) {
+                restored.record.put("transcript", restored.name).toString()
+            } else restored.recordText
             File(stagingDir, "record.json").writeText(recordText)
-
-            // Validate restored record.json is well-formed and references the transcript
-            val restoredRecord = org.json.JSONObject(recordText)
-            val restoredTranscriptPath = restoredRecord.optString("transcript", "").trim()
-            if (restoredTranscriptPath.isNotBlank()) {
-                // Rewrite record.json to reference the actual restored transcript filename
-                val updatedRecord = restoredRecord.put("transcript", safeTranscriptFileName)
-                File(stagingDir, "record.json").writeText(updatedRecord.toString())
-            }
-
-            // Validate restored content before publishing
-            if (!validateRestored(stagingDir, safeTranscriptFileName, transcriptHash = expectedTranscriptHash)) {
-                stagingDir.deleteRecursively()
-                return@withContext false
-            }
-
-            // Atomic publish to target (only after validation passes)
             moveStagingToTarget(stagingDir, targetDir)
             true
-        } catch (_: Exception) {
+        } finally {
+            restored.close()
             stagingDir.deleteRecursively()
-            false
-        }
-    }
-
-    /**
-     * Validates that restored content in [stagingDir] is well-formed and matches expected hashes.
-     * Returns false if anything is wrong, ensuring failed restore leaves existing target intact.
-     */
-    private fun validateRestored(
-        stagingDir: File,
-        transcriptFileName: String,
-        transcriptHash: String
-    ): Boolean {
-        return try {
-            val transcriptFile = File(stagingDir, transcriptFileName)
-            if (!transcriptFile.isFile) return false
-
-            val recordFile = File(stagingDir, "record.json")
-            if (!recordFile.isFile) return false
-
-            // Verify transcript content hash
-            val actualTranscriptHash = sha256(transcriptFile.readBytes())
-            if (actualTranscriptHash != transcriptHash) return false
-
-            // Verify record.json is valid JSON and references the transcript safely
-            val record = org.json.JSONObject(recordFile.readText())
-            val transcriptPath = record.optString("transcript", "").trim()
-            if (transcriptPath.isNotBlank()) {
-                val resolved = File(stagingDir, transcriptPath).canonicalFile
-                if (!resolved.path.startsWith(stagingDir.canonicalPath + File.separator)) {
-                    return false // Path traversal attempt
-                }
-                if (!resolved.isFile) return false
-            }
-
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 

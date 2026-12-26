@@ -79,7 +79,7 @@ internal fun FilterControls(
         ?: legacyTitle.takeIf { it.isNotBlank() && it != key }
             ?.let { prefs.getLong("export:$it", 0L).takeIf { v -> v > 0L } }
             ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
-    val locale = context.resources.configuration.locales[0]
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val options by produceState(emptyList<String>() to emptyList<MediaKind>()) {
         value = withContext(Dispatchers.IO) {

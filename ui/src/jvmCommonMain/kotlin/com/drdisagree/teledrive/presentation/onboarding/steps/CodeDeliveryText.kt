@@ -16,8 +16,9 @@ import com.drdisagree.teledrive.resources.onboarding_code_via_telegram
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun codeDeliveryText(channel: CodeDeliveryChannel, target: String): String =
-    when (channel) {
+internal fun codeDeliveryText(channel: CodeDeliveryChannel, address: String): String {
+    val target = "\u2068$address\u2069"
+    return when (channel) {
         CodeDeliveryChannel.TELEGRAM_APP -> stringResource(Res.string.onboarding_code_via_telegram)
         CodeDeliveryChannel.SMS -> stringResource(Res.string.onboarding_code_via_sms, target)
         CodeDeliveryChannel.SMS_WORD -> stringResource(
@@ -44,3 +45,4 @@ internal fun codeDeliveryText(channel: CodeDeliveryChannel, target: String): Str
         CodeDeliveryChannel.EMAIL -> stringResource(Res.string.onboarding_code_via_email, target)
         CodeDeliveryChannel.OTHER -> stringResource(Res.string.onboarding_code_sent)
     }
+}

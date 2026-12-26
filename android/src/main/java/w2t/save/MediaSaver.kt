@@ -50,6 +50,26 @@ data class SaveResult(
 object MediaSaver {
     private val mutex = Mutex()
 
+    private fun conversationFolder(context: Context, options: SaveOptions): SaveOptions {
+        val id = options.conversationId ?: return options
+        require(id.isNotBlank())
+        val folders = context.getSharedPreferences("saved-conversation-folders", Context.MODE_PRIVATE)
+        val name = folders.getString(id, null)
+            ?: availableConversationName(options.folder, folders.all.values.filterIsInstance<String>()).also {
+                check(folders.edit().putString(id, it).commit())
+            }
+        return options.copy(folder = name)
+    }
+
+    internal fun savedDirectory(context: Context, conversationId: String?): Uri {
+        val name = conversationId?.let {
+            context.getSharedPreferences("saved-conversation-folders", Context.MODE_PRIVATE).getString(it, null)
+        }
+        val root = "primary:" + Environment.DIRECTORY_DOWNLOADS + "/W2T"
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+            if (name == null) root else "$root/${cleanSegment(name)}")
+    }
+
     suspend fun save(
         context: Context, source: File, epochMillis: Long?, tree: Uri?, options: SaveOptions = SaveOptions()
     ): SaveResult = withContext(Dispatchers.IO) {
@@ -61,10 +81,11 @@ object MediaSaver {
                     name.none { it == '/' || it == '\\' || it.isISOControl() })
                 require(source.isFile && source.canonicalFile.toPath().startsWith(File(context.applicationInfo.dataDir).canonicalFile.toPath()))
                 val zone = ZoneId.of(options.zoneId)
-                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                    name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-                ) ?: "application/octet-stream"
-                val segments = options.segments(mime)
+                val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                val mime = extensionMime(extension).ifBlank {
+                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+                }
+                val segments = conversationFolder(context, options).segments(mime)
                 val folder = destination(context, tree, segments)
                 val sourceHash = source.inputStream().use { transfer(it) }
                 val namespace = (tree?.toString() ?: "Downloads") + "/" + segments.joinToString("/")
@@ -91,21 +112,28 @@ object MediaSaver {
                     (1..10_000).asSequence().map { collisionName(name, it.toString()) }
                         .firstOrNull { folder.existing(it) == null } ?: throw IOException("Name limit")
                 }
-                val target = epochMillis?.let(Instant::ofEpochMilli)
+                val target = epochMillis?.takeIf { ArchiveTimestampPolicy.plausible(it) }?.let(Instant::ofEpochMilli)
                 val format = MediaTimestamps.format(mime)
                 // A reliable embedded capture date outranks the message date, and bytes that
                 // already carry the selected date are reused instead of being rewritten again.
-                val capture = if (format != MediaTimestamps.Format.OTHER)
-                    embedded(source, zone, format)?.takeIf {
-                        ArchiveTimestampPolicy.plausible(it.toEpochMilli())
-                    } else null
-                val selected = MediaTimestamps.choose(target, "message", capture, false).instant
+                val capture = ArchiveTimestampPolicy.credibleCapture(
+                    embedded(source, zone, format)?.toEpochMilli(), target?.toEpochMilli()
+                )?.let(Instant::ofEpochMilli)
+                val selected = capture ?: target
                 // An embedded capture date always wins, so only bytes without one are rewritten.
                 val scratch = if (selected != null && capture == null &&
                     format != MediaTimestamps.Format.OTHER) prepare(context, source, selected, zone, format) else null
                 try {
                     write(context, folder, chosen, mime, scratch ?: source, selected, zone, format, record,
-                        if (replace && previous != null) prior else null)
+                        if (replace && previous != null) prior else null).also { result ->
+                        // Auto-save may correct a raw source before a later explicit save
+                        // receives these exact archived bytes. Validate the same output on reuse.
+                        if (result.bytesVerified) record.read()?.let { saved ->
+                            val alias = receiptKey(namespace, name, saved.hash, selected?.toEpochMilli())
+                            if (alias != key) runCatching { Receipt(context, alias).write(saved) }
+                                .getOrNull() // The primary receipt already owns this verified file.
+                        }
+                    }
                 } finally {
                     scratch?.delete()
                 }
@@ -143,8 +171,17 @@ object MediaSaver {
             file.outputStream().use { out -> source.inputStream().use { transfer(it, out) } }
             check(file.length() == source.length())
             when (format) {
-                MediaTimestamps.Format.EXIF -> MediaTimestamps.writeExif(file, target, zone)
-                MediaTimestamps.Format.CONTAINER -> Mp4Timestamps.rewrite(file, target)
+                MediaTimestamps.Format.EXIF -> {
+                    val orientation = ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+                    MediaTimestamps.writeExif(file, target, zone)
+                    val result = ExifInterface(file)
+                    check(orientation == result.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED))
+                    check(MediaTimestamps.close(MediaTimestamps.readExif(result, zone, requireOffset = true), target))
+                }
+                MediaTimestamps.Format.CONTAINER -> {
+                    Mp4Timestamps.rewrite(file, target)
+                    check(MediaTimestamps.close(Mp4Timestamps.readCreation(file), target))
+                }
                 else -> error("Unexpected metadata format")
             }
             return file

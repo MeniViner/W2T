@@ -67,12 +67,12 @@ internal fun ExportDialog(vm: ChatSession, s: Snapshot, selected: Set<Int>, hidd
                 val date = s.resolvedOccurrenceDate(index, i) { att ->
                     preparer.inspectCaptureMillis(s.media[att], s.exportName(att), s.zone, row.epochMillis)
                 }
-                ExportItem(s.media[index], date, row.sender)
+                ExportItem(s.media[index], date, row.sender, s.exportName(index))
             }
         }
     }
     val items = remember(media,transcript,extras) {
-        media.orEmpty() + extras.map { ExportItem(s.media[it],null,null) } +
+        media.orEmpty() + extras.map { ExportItem(s.media[it],null,null,s.exportName(it)) } +
             if (transcript) listOf(ExportItem(s.transcript,null,null)) else emptyList()
     }
     if (showExtras) {
@@ -146,8 +146,10 @@ internal fun ExportDialog(vm: ChatSession, s: Snapshot, selected: Set<Int>, hidd
             Button(enabled = media != null && items.isNotEmpty(),onClick = {
                 val folder = if (stamp) LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) else null
                 val opts = SaveOptions(groupBySender = bySender, groupByType = byType,
-                    timestampFolder = folder, duplicate = policy, zoneId = s.zone)
-                runCatching { Exports.start(c, ExportBatch(items,tree,opts,s.title, conversationId = s.conversationId)) }.onFailure { vm.error = true }
+                    timestampFolder = folder, duplicate = policy, zoneId = s.zone, folder = s.title,
+                    conversationId = s.conversationId,
+                    combineVisuals = c.getSharedPreferences("chat.import", 0).getBoolean("combineVisuals", true))
+                runCatching { Exports.start(c, ExportBatch(items,tree,opts,s.title, source = s, conversationId = s.conversationId)) }.onFailure { vm.error = true }
                 close()
             }) { Text(tr(R.string.w_go)) }
         })

@@ -1,6 +1,16 @@
 package w2t.save
 
+import android.os.Bundle
+import android.os.ResultReceiver
 import android.content.Context
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import w2t.local.ShareLeases
+import w2t.local.WorkspaceActivity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.media.MediaCodec
@@ -390,6 +400,83 @@ class ArchiveMediaPreparerTest {
             return mimes to samples
         } finally {
             extractor.release()
+        }
+    }
+
+    @Test fun remuxTimeAfterMessageIsNotCaptureWhileEarlierCaptureIsPreserved() {
+        val source = syntheticMp4("remux.mp4")
+        val february = Instant.parse("2018-02-03T08:11:12Z")
+        val march = Instant.parse("2018-03-12T12:32:00Z")
+        val later = Instant.parse("2024-08-01T10:00:00Z")
+        Mp4Timestamps.rewrite(source, later)
+        val corrected = preparer.prepare(request(source, march.toEpochMilli()))
+        assertEquals(MetadataOutcome.CORRECTED, corrected.outcome)
+        assertEquals(march, Mp4Timestamps.readCreation(corrected.file))
+        assertEquals(later, Mp4Timestamps.readCreation(source))
+        Mp4Timestamps.rewrite(source, february)
+        val preserved = preparer.prepare(request(source, march.toEpochMilli()))
+        assertEquals(MetadataOutcome.PRESERVED, preserved.outcome)
+        assertEquals(february, Mp4Timestamps.readCreation(preserved.file))
+        assertEquals(hash(source), preserved.sha256)
+    }
+
+    @Test fun delayedReceiverReadsFullDatedPhotoAndVideoUsingOnlyReadGrants() = runBlocking {
+        val instant = Instant.parse("2018-03-12T12:32:00Z")
+        val photo = jpeg("Family.jpg")
+        ExifInterface(photo).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+        val video = playableSyntheticMp4("Family.mp4")
+        val sources = listOf(photo, video)
+        val prepared = sources.map { preparer.prepare(request(it, instant.toEpochMilli())) }
+        val handoff = ShareLeases(context)
+        val received = CountDownLatch(1)
+        var observed: Bundle? = null
+        val receiver = object : ResultReceiver(null) {
+            override fun onReceiveResult(code: Int, data: Bundle?) {
+                observed = data
+                received.countDown()
+            }
+        }
+        try {
+            prepared.forEachIndexed { index, media ->
+                assertEquals(MetadataOutcome.CORRECTED, media.outcome)
+                // An independent copy removes any reliance on the application's working path.
+                val restored = media.file.copyTo(File(workspace, "retrieved-${sources[index].name}"))
+                assertEquals(media.sha256, hash(restored))
+                if (index == 0) assertEquals(instant, MediaTimestamps.readExif(ExifInterface(restored), zone, true))
+                else assertEquals(instant, Mp4Timestamps.readCreation(restored))
+                handoff.add(restored, sources[index].name, media.sha256)
+            }
+            val share = handoff.intent()
+                .setClassName(InstrumentationRegistry.getInstrumentation().context.packageName,
+                    "w2t.local.DelayedShareReceiver")
+                .putExtra("result", receiver)
+            assertEquals("*/*", share.type)
+            assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION, share.flags)
+            ActivityScenario.launch(WorkspaceActivity::class.java).use { scenario ->
+                scenario.onActivity { activity -> activity.startActivity(share) }
+                assertTrue("Receiver did not reply", received.await(20, TimeUnit.SECONDS))
+                val result = requireNotNull(observed)
+                assertNull(result.getString("error"))
+                sources.forEachIndexed { index, file ->
+                    assertEquals(file.name, result.getString("name$index"))
+                    val bytes = prepared[index].file.readBytes()
+                    org.junit.Assert.assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(bytes),
+                        result.getByteArray("sha$index"))
+                }
+                assertEquals("image/jpeg", result.getString("type0"))
+                assertEquals("video/mp4", result.getString("type1"))
+                assertEquals("2018:03:12 14:32:00", result.getString("date"))
+                assertEquals(ExifInterface.ORIENTATION_ROTATE_90, result.getInt("orientation"))
+                assertTrue(result.getString("video").orEmpty().startsWith("20180312T123200"))
+            }
+            handoff.discardUnsent()
+            val first = share.clipData!!.getItemAt(0).uri
+            assertTrue(runCatching { context.contentResolver.openInputStream(first)?.close() }.isFailure)
+        } finally {
+            handoff.discardUnsent()
         }
     }
 

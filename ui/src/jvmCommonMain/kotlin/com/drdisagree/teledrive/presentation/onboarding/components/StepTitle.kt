@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.onboarding.components
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,8 @@ internal fun StepTitle(title: String, description: String) {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmallEmphasized,
+            style = if (LocalAccountForm.current) MaterialTheme.typography.headlineSmall
+                else MaterialTheme.typography.displaySmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(12.dp))

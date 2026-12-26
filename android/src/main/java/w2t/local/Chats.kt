@@ -1,9 +1,18 @@
 package w2t.local
 
+import w2t.account.ChatConnection
+import w2t.account.LocalChatConnection
+import w2t.account.LocalLoginOnline
+import com.drdisagree.teledrive.presentation.navigation.LocalOpenAccount
+import w2t.local.ui.ConversationAvatar
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.drdisagree.teledrive.presentation.search.DriveSearchField
+import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.text.style.TextOverflow
-import android.os.Build
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -23,21 +32,19 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.R
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.drdisagree.teledrive.presentation.components.glass.GlassModalBottomSheet
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
-    var setup by remember { mutableStateOf(false) }
-    val account = com.drdisagree.teledrive.presentation.settings.LocalAccountSection.current
-    LaunchedEffect(cloud.bound) { if (cloud.bound != null) setup = false }
-    if (setup && account != null) {
-        com.drdisagree.teledrive.presentation.ActionPage(
-            onDismissRequest = { setup = false }, confirmButton = {},
-            title = { Text(tr(R.string.chat_connected)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { account() } }
-        )
-    }
+    val connection = LocalChatConnection.current
+    val openAccount = LocalOpenAccount.current
+    val accountAction = connection.action()
+    val conversationList = rememberLazyListState()
     var history by rememberSaveable { mutableStateOf(false) }
     val batch by Exports.active.collectAsState()
     val failed by Exports.failed.collectAsState()
@@ -45,34 +52,151 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         if (it.isNotEmpty()) vm.receive(it)
     }
-    var query by rememberSaveable { mutableStateOf("") }
-
-    val shown = remember(vm.records,query) {
-        val needle = query.trim()
-        vm.records.filter { record ->
-            record.title.contains(needle, true) ||
-                record.meta.optString("snippet").contains(needle, true) ||
-                record.participants().any { it.contains(needle, true) }
-        }.sortedByDescending { it.meta.optLong("last",it.created) }
+    var chooseSource by rememberSaveable { mutableStateOf(false) }
+    if (chooseSource && vm.sources.isEmpty() && !vm.busy) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var missing by rememberSaveable { mutableStateOf(false) }
+        GlassModalBottomSheet({ chooseSource = false }) {
+            Text(tr(R.string.v5_import), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+            com.drdisagree.teledrive.presentation.settings.SettingsGroup {
+                add {
+                    com.drdisagree.teledrive.presentation.settings.SettingsClickRow(tr(R.string.v5_file), {
+                        chooseSource = false
+                        picker.launch(arrayOf("*/*"))
+                    }, icon = Icons.Rounded.FolderOpen)
+                }
+                add {
+                    com.drdisagree.teledrive.presentation.settings.SettingsClickRow(tr(R.string.v5_whatsapp), {
+                        val intent = listOf("com.whatsapp", "com.whatsapp.w4b").firstNotNullOfOrNull {
+                            context.packageManager.getLaunchIntentForPackage(it)
+                        }
+                        if (intent == null) missing = true else try {
+                            context.startActivity(intent)
+                            chooseSource = false
+                        } catch (_: android.content.ActivityNotFoundException) { missing = true }
+                        catch (_: SecurityException) { missing = true }
+                    }, tr(if (missing) R.string.v5_unavailable else R.string.v5_export), icon = Icons.Rounded.Share)
+                }
+            }
+            TextButton({ chooseSource = false }, Modifier.fillMaxWidth()) { Text(tr(R.string.w_cancel)) }
+        }
     }
-    LaunchedEffect(cloud.revision) { vm.refresh() }
-    val snap = vm.current
-    LaunchedEffect(vm.sources) { if (vm.sources.isNotEmpty()) { history = false } }
-    BackHandler(vm.busy || batch?.automatic == false) {}
+    val query = vm.query
+    val searchFocus = remember { FocusRequester() }
+    var detail by remember(cloud.bound) { mutableStateOf<String?>(null) }
+
+    val visibleRecords = remember(vm.records, cloud.revision) { vm.records.filter(vm.library::isVisible) }
+    var byName by rememberSaveable { mutableStateOf(false) }
+    var pendingOnly by rememberSaveable { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
+    // Cloud progress can refresh record metadata many times without changing any searchable field.
+    val searchable = remember(visibleRecords) {
+        visibleRecords.map { record ->
+            listOf(record.conversationId, record.meta.optString("hash"), record.title,
+                record.meta.optString("transcript"), record.zone(), record.meta.optBoolean("dayFirst"))
+        }
+    }
+    val result = key(query, searchable) {
+        produceState<SearchResults?>(null) {
+            if (query.isNotBlank()) {
+                delay(180)
+                value = withContext(Dispatchers.IO) { vm.search.find(visibleRecords, query) }
+            }
+        }.value
+    }
+    val searching = query.isNotBlank() && result == null
+    val shown = remember(visibleRecords, query, result, byName, pendingOnly, cloud.revision,
+        vm.statusRevision, cloud.bound, cloud.currentUpload, cloud.transferStage, cloud.waitingForNetwork,
+        cloud.status, cloud.busy, cloud.failedMedia) {
+        val matches = visibleRecords.filter { record ->
+            (query.isBlank() || result?.hits?.containsKey(record.conversationId) == true) &&
+                (!pendingOnly || cloud.backupStatus(record.conversationId) != R.string.backup_ready)
+        }
+        if (byName) matches.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+        else matches.sortedByDescending { it.meta.optLong("last", it.created) }
+    }
+    var showTrash by rememberSaveable { mutableStateOf(false) }
+    val trash = remember(vm.trashed, cloud.revision) {
+        vm.trashed.filter(vm.library::isInVisibleTrash)
+    }
+    BackHandler(showTrash) { showTrash = false }
+    val current = vm.current
+    val snap = current?.takeIf { !it.saved || visibleRecords.any { record -> record.conversationId == it.conversationId } }
+    LaunchedEffect(current, cloud.revision) {
+        if (current?.saved == true && snap == null) vm.close(false)
+    }
+    LaunchedEffect(vm.sources, vm.imported) {
+        if (vm.sources.isNotEmpty() || vm.imported != null) {
+            chooseSource = false
+            history = false
+            showTrash = false
+            vm.clearSearch()
+            pendingOnly = false
+        }
+    }
+    LaunchedEffect(vm.imported, shown, vm.busy, snap) {
+        val id = vm.imported ?: return@LaunchedEffect
+        val index = shown.indexOfFirst { it.conversationId == id }
+        if (!vm.busy && snap == null && index >= 0) {
+            conversationList.scrollToItem(index + 1)
+            vm.imported = null
+        }
+    }
+    BackHandler(vm.searchOpen && snap == null) { vm.clearSearch() }
+    BackHandler((vm.busy && snap == null) || batch?.automatic == false) {}
     val library = !history && snap == null && vm.sources.isEmpty() && batch?.automatic != false && !vm.busy
+    val tick = rememberFilterTick()
+    if (options) {
+        var name by remember { mutableStateOf(byName) }
+        var pending by remember { mutableStateOf(pendingOnly) }
+        GlassModalBottomSheet({ options = false }) {
+            Text(tr(R.string.w_filters_sort), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+            DropdownMenuItem(text = { Text(tr(R.string.f_newest)) }, onClick = { name = false },
+                trailingIcon = { if (!name) Icon(Icons.Rounded.Check, null) })
+            DropdownMenuItem(text = { Text(tr(R.string.f_name)) }, onClick = { name = true },
+                trailingIcon = { if (name) Icon(Icons.Rounded.Check, null) })
+            DropdownMenuItem(text = { Text(tr(R.string.w_pending_only)) }, onClick = { pending = !pending },
+                trailingIcon = { if (pending) Icon(Icons.Rounded.Check, null) })
+            FilterButtons({ name = false; pending = false }) {
+                tick(byName != name || pendingOnly != pending)
+                byName = name; pendingOnly = pending; options = false
+            }
+        }
+    }
     GlassScaffold(topBar = {
-        if (library) TopAppBar(
-            title = { GlassToolbarTitle { Text(tr(R.string.w_chats)) } },
+        if (library && vm.searchOpen) {
+            TopAppBar(
+                navigationIcon = {
+                    GlassToolbarItem {
+                        IconButton(onClick = vm::clearSearch) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
+                        }
+                    }
+                },
+                title = {
+                    DriveSearchField(query, { vm.query = it }, tr(R.string.cp_library_search),
+                        Modifier.focusRequester(searchFocus))
+                    LaunchedEffect(Unit) { searchFocus.requestFocus() }
+                }
+            )
+        } else if (library) TopAppBar(
+            title = { GlassToolbarTitle { Text(tr(if (showTrash) R.string.w_chat_trash else R.string.w_chats),
+                maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             actions = {
-                if (vm.records.isNotEmpty()) IconButton(onClick={picker.launch(arrayOf("*/*"))}) {
-                    Icon(Icons.Rounded.Add, tr(R.string.w_choose))
+                if (showTrash || trash.isNotEmpty()) IconButton(onClick = { showTrash = !showTrash }) {
+                    Icon(if (showTrash) Icons.Rounded.Close else Icons.Rounded.DeleteOutline, tr(R.string.w_chat_trash))
+                }
+                if (!showTrash && visibleRecords.isNotEmpty()) {
+                    if (accountAction != null) IconButton(onClick = openAccount) {
+                        Icon(Icons.Rounded.AccountCircle, tr(accountAction))
+                    }
                 }
             }
         )
     }) { padding ->
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
             .padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current)) {
-            if (Build.VERSION.SDK_INT < 30) { Text(tr(R.string.w_api)); return@Column }
             if (failed) {
                 Text(tr(R.string.w_partial), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { Exports.failed.value = false }) { Text(tr(R.string.w_done)) }
@@ -80,6 +204,13 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
             if (vm.error) {
                 Text(tr(vm.problem), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { vm.error = false }) { Text(tr(R.string.w_done)) }
+            }
+            if (vm.busy && vm.importing) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(tr(R.string.w_progress), Modifier.weight(1f))
+                    TextButton(onClick = { vm.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
+                }
+                LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             when {
                 batch != null && batch?.automatic != true -> {
@@ -90,17 +221,14 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     Button(onClick = { Exports.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
                     LaunchedEffect(Unit) { history = true }
                 }
-                vm.busy && snap == null -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center) {
+                vm.busy && snap == null && !vm.importing || !vm.libraryLoaded -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 history -> History { history = false }
                 snap != null -> key(snap.dir) {
-                    if (cloud.failedMedia) TextButton(onClick={cloud.retryMedia()}) {
-                        Text(tr(R.string.chat_upload_failed) + " · " + tr(R.string.chat_retry))
-                    }
                     com.drdisagree.teledrive.presentation.SlidePage({ vm.close(false) }, slide = false) {
                         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 14.dp)) {
-                            Reader(vm,snap)
+                            Reader(vm, snap, initialRow = vm.searchAnchor)
                         }
                     }
                 }
@@ -117,85 +245,99 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                         }
                     }
                 }
-                vm.records.isEmpty() -> com.drdisagree.teledrive.presentation.components.EmptyState(
-                    icon = Icons.Rounded.Forum, title = tr(R.string.empty_chats),
-                    actionLabel = tr(R.string.w_choose), onAction = { picker.launch(arrayOf("*/*")) }
+                showTrash -> LazyColumn {
+                    items(trash, key = { it.conversationId }) { record ->
+                        val expiry = vm.library.trashExpiresAt(record.conversationId)
+                        val restorable = vm.library.canRestore(record)
+                        ListItem(headlineContent = { Text(record.title) },
+                            supportingContent = {
+                                if (!restorable) Text(tr(R.string.rc_expired))
+                                else if (expiry != null && expiry > System.currentTimeMillis())
+                                    Text(tr(R.string.rc_until, DateFormat.getDateTimeInstance(
+                                        DateFormat.MEDIUM, DateFormat.SHORT).format(Date(expiry))))
+                            },
+                            trailingContent = { TextButton(enabled = restorable, onClick = { vm.restoreFromTrash(record) }) {
+                                Text(tr(R.string.w_chat_restore))
+                            } })
+                    }
+                }
+                visibleRecords.isEmpty() && vm.busy -> Unit
+                visibleRecords.isEmpty() -> EmptyChats(
+                    connection, LocalLoginOnline.current, cloud.busy, cloud.waitingForNetwork, cloud.status,
+                    onImport = { chooseSource = true }, openAccount = openAccount,
+                    google = cloud.google
                 )
-                else -> LazyColumn {
+                else -> LazyColumn(state = conversationList, contentPadding = PaddingValues(bottom = 104.dp)) {
                     item {
-                        if (vm.records.isNotEmpty()) com.drdisagree.teledrive.presentation.search.DriveSearchField(
-                            query,{query=it},tr(R.string.cp_library_search),Modifier.padding(vertical=12.dp))
-                        if (vm.records.isEmpty()) Button(onClick = { picker.launch(arrayOf("*/*")) },modifier = Modifier.fillMaxWidth().heightIn(min=52.dp)) {
-                            Icon(Icons.Rounded.FileOpen,null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(tr(R.string.w_choose))
+                        Column {
+                            if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Search, null)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(tr(R.string.cp_library_search))
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(androidx.compose.ui.res.pluralStringResource(R.plurals.v5_results, shown.size, shown.size) + if (pendingOnly) " · " + tr(R.string.w_pending_only) else "",
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(12.dp))
+                                FilledTonalButton({ options = true }) {
+                                    Icon(Icons.Rounded.Tune, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(tr(R.string.w_filters_sort))
+                                }
+                            }
                         }
                     }
-                    if (shown.isEmpty() && vm.records.isNotEmpty()) item { Text(tr(R.string.w_nothing)) }
-                    items(shown,key={it.conversationId}) { r ->
+                    if (searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    else if (result?.incomplete == true) item { Text(tr(R.string.f_search_incomplete)) }
+                    else if (shown.isEmpty()) item { Text(tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats)) }
+                    items(shown, key = { it.conversationId }) { r ->
+                        val hit = result?.hits?.get(r.conversationId)
                         ListItem(
-                            modifier = Modifier.clickable { vm.load { vm.library.openForReading(r) } },
+                            modifier = Modifier.clickable { vm.readConversation(r, hit) },
                             headlineContent = { Text(r.title, maxLines=1, overflow=TextOverflow.Ellipsis,
                                 style=MaterialTheme.typography.titleMedium) },
                             leadingContent = {
-                                Surface(shape=androidx.compose.foundation.shape.CircleShape, color=MaterialTheme.colorScheme.secondaryContainer) {
-                                    Box(Modifier.size(48.dp), contentAlignment=androidx.compose.ui.Alignment.Center) {
-                                        Text(r.title.take(if (r.title.firstOrNull()?.isHighSurrogate() == true) 2 else 1),style=MaterialTheme.typography.titleLarge)
-                                    }
-                                }
+                                ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
                             },
                             supportingContent = {
-                                val base = r.meta.optString("snippet").let { snippet ->
-                                    if (w2t.chat.mediaKind(snippet) == w2t.chat.MediaKind.VOICE) tr(R.string.w_voice) else snippet
-                                }.ifBlank {
+                                val snippet = r.meta.optString("snippet")
+                                val description = when (w2t.chat.mediaKind(snippet)) {
+                                    w2t.chat.MediaKind.PHOTO -> R.string.f_pictures
+                                    w2t.chat.MediaKind.VIDEO -> R.string.f_videos
+                                    w2t.chat.MediaKind.VOICE -> R.string.w_voice
+                                    w2t.chat.MediaKind.AUDIO -> R.string.f_sound
+                                    w2t.chat.MediaKind.DOCUMENT -> R.string.f_docs
+                                    w2t.chat.MediaKind.STICKER -> R.string.f_stickers
+                                    w2t.chat.MediaKind.GIF -> R.string.f_gifs
+                                    w2t.chat.MediaKind.UNKNOWN -> null
+                                }
+                                val base = (hit?.excerpt ?: description?.let { tr(it) } ?: snippet).ifBlank {
                                     tr(R.string.cp_files,r.meta.optJSONArray("media")?.length() ?: 0)
                                 }
                                 val uploading = cloud.currentUpload == r.conversationId
                                 Column {
-                                    Text(if (uploading) base + " · " +
+                                    Text(if (uploading && cloud.totalCount > 0) base + " · " +
                                         tr(R.string.backup_file_count,cloud.verifiedCount,cloud.totalCount) else base,
+                                        style = LocalTextStyle.current.copy(
+                                            textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                                         maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    if (uploading) LinearProgressIndicator(
+                                    if (uploading && cloud.totalCount > 0) LinearProgressIndicator(
                                         progress = { cloud.verifiedCount.toFloat()/cloud.totalCount.coerceAtLeast(1) },
                                         modifier = Modifier.fillMaxWidth().padding(top=6.dp))
                                 }
                             },
                             trailingContent = {
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                    Text(DateFormat.getDateInstance(DateFormat.SHORT).format(Date(r.meta.optLong("last",r.created))),
+                                    val last = r.meta.optLong("last")
+                                    Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
+                                        timeZone = java.util.TimeZone.getTimeZone(r.zone())
+                                    }.format(Date(last)) else tr(R.string.chat_date_fallback),
                                         style=MaterialTheme.typography.labelSmall)
-                                    val mediaCount = r.meta.optJSONArray("media")?.length() ?: 0
-                                    if (mediaCount == 0) {
-                                        Icon(Icons.Rounded.Smartphone, tr(R.string.w_local),
-                                            Modifier.padding(top=4.dp).size(18.dp),
-                                            tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else {
-                                        val state = remember(cloud.revision,cloud.bound,cloud.currentUpload,cloud.busy,cloud.status,cloud.failedMedia,r.conversationId) {
-                                            cloud.backupStatus(r.conversationId)
-                                        }
-                                        when (state) {
-                                            R.string.backup_ready -> Icon(Icons.Rounded.CloudDone, tr(state),
-                                                Modifier.padding(top=4.dp).size(18.dp),
-                                                tint=MaterialTheme.colorScheme.primary)
-                                            R.string.chat_upload_failed -> IconButton(
-                                                onClick = { vm.retry(r) }, modifier = Modifier.size(40.dp)) {
-                                                Icon(Icons.Rounded.CloudUpload, tr(R.string.chat_retry),
-                                                    tint=MaterialTheme.colorScheme.error)
-                                            }
-                                            R.string.backup_waiting, R.string.cloud_drive_unlock,
-                                            R.string.cloud_drive_ambiguous, R.string.cloud_drive_denied ->
-                                                IconButton(onClick = { setup = true }, modifier = Modifier.size(40.dp)) {
-                                                    Icon(Icons.Rounded.CloudOff, tr(state),
-                                                        tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            R.string.backup_syncing -> Icon(Icons.Rounded.CloudQueue, tr(state),
-                                                Modifier.padding(top=4.dp).size(18.dp),
-                                                tint=MaterialTheme.colorScheme.primary)
-                                            else -> Icon(Icons.Rounded.CloudOff, tr(state),
-                                                Modifier.padding(top=4.dp).size(18.dp),
-                                                tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
+                                    ChatStatusAction(vm, r) { detail = r.conversationId }
                                 }
                             }
                         )
@@ -203,8 +345,83 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                 }
             }
         }
+        if (library && !showTrash && visibleRecords.isNotEmpty() && !vm.searchOpen) {
+            ExtendedFloatingActionButton(onClick = { chooseSource = true },
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
+                    .padding(bottom = LocalBottomBarInset.current + 32.dp, end = 16.dp),
+                icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(tr(R.string.v5_import)) })
+        }
+        }
     }
-    vm.review?.let { IdentityComparison(vm, it) }
+    if (snap == null) {
+        vm.review?.takeIf(vm::ownsReview)?.let { IdentityComparison(vm, it) }
+        visibleRecords.firstOrNull { it.conversationId == detail }?.let { record ->
+            ChatBackupDialog(vm, record) { detail = null }
+        }
+    }
+}
+
+internal fun ChatConnection.action(): Int? = when (this) {
+    ChatConnection.LOCAL, ChatConnection.PAUSED, ChatConnection.RETRY -> R.string.account_connect
+    ChatConnection.RESUME -> R.string.a_resume
+    ChatConnection.LOCKED -> R.string.f_account
+    else -> null
+}
+
+@Composable
+internal fun EmptyChats(
+    connection: ChatConnection, online: Boolean, busy: Boolean, waiting: Boolean, status: Int,
+    onImport: () -> Unit, openAccount: () -> Unit, google: w2t.firebase.GoogleSession? = null
+) {
+    val activity = androidx.activity.compose.LocalActivity.current
+    val connected = connection == ChatConnection.CONNECTED
+    val restoring = connected && online && !waiting && busy || google?.syncing == true
+    val detail = when (connection) {
+        ChatConnection.DISABLED -> R.string.account_offline
+        ChatConnection.LOCAL -> R.string.a_not_connected
+        ChatConnection.PAUSED -> R.string.account_paused
+        ChatConnection.RETRY -> R.string.account_failed
+        ChatConnection.RESUME -> if (online) R.string.a_pending else R.string.a_network
+        ChatConnection.LOCKED -> R.string.account_locked
+        ChatConnection.CHANGING -> R.string.a_connecting
+        ChatConnection.CONNECTED -> when {
+            !online || waiting -> R.string.a_backup_waiting
+            restoring -> null
+            status != 0 -> status
+            else -> null
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        if (restoring) LinearProgressIndicator()
+        com.drdisagree.teledrive.presentation.components.EmptyState(
+            icon = Icons.Rounded.Forum,
+            title = tr(if (restoring) R.string.a_check_archive else R.string.empty_chats),
+            description = when {
+                google?.missingAccount == true -> tr(R.string.google_missing)
+                google?.failed == true && google.store == null -> tr(R.string.google_sign_in_failed)
+                google?.syncing == true -> tr(R.string.google_progress)
+                google?.available == true && google.store == null -> tr(R.string.google_consent)
+                google?.store != null && !connected -> tr(R.string.google_media)
+                else -> detail?.let { tr(it) }
+            },
+            actionLabel = tr(R.string.v5_import), onAction = onImport
+        )
+        if (activity != null && google?.available == true && (google.store == null || google.failed)) {
+            TextButton(
+                onClick = { if (google.store == null) google.login(activity) else google.request() },
+                enabled = !google.busy && !google.syncing
+            ) {
+                Text(tr(if (google.store == null) R.string.google_connect else R.string.google_retry))
+            }
+        }
+        connection.action()?.let { action ->
+            FilledTonalButton(onClick = openAccount, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(tr(action))
+            }
+        }
+    }
 }
 
 @Composable
@@ -342,4 +559,12 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
             }
         }
     )
+}
+
+@Composable
+internal fun FilterButtons(reset: () -> Unit, apply: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(reset) { Text(tr(R.string.v5_reset)) }
+        Button(apply) { Text(tr(R.string.v5_apply)) }
+    }
 }

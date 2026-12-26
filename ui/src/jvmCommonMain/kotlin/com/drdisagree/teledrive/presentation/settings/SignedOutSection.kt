@@ -14,6 +14,10 @@ import com.drdisagree.teledrive.resources.local_settings_connection
 import com.drdisagree.teledrive.resources.local_settings_files
 import org.jetbrains.compose.resources.stringResource
 
+val LocalChatAbout = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+/** A foreground request from Chats. Keep its source destination mounted during login. */
+class AccountEntry(val open: () -> Boolean, val overlay: @Composable () -> Unit)
+val LocalAccountEntry = staticCompositionLocalOf<AccountEntry?> { null }
 val LocalAccountSection = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /** Account-only sections must never construct a Telegram client while signed out. */
@@ -23,6 +27,8 @@ internal fun SignedOutSection(
     state: SettingsUiState,
     presenter: SettingsPresenter
 ) {
+    val about = LocalChatAbout.current
+    if (section == SettingsSectionType.ABOUT && about != null) return about()
     val saving = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
     if (section == SettingsSectionType.STORAGE && saving != null) {
         saving()

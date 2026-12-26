@@ -1,5 +1,9 @@
 package com.drdisagree.teledrive.presentation.search
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -415,13 +419,16 @@ fun SearchScreen(
 }
 
 @Composable
-fun DriveSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun DriveSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
+                     onSubmit: (() -> Unit)? = null, endAction: (@Composable () -> Unit)? = null) {
     val glass = LocalGlassBackdrop.current != null
     GlassToolbarItem(contentPadding = PaddingValues(horizontal = 4.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
-            placeholder = { Text(placeholder) },
+            placeholder = { Text(placeholder, maxLines = if (endAction == null) Int.MAX_VALUE else 1) },
+            keyboardOptions = if (onSubmit == null) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = if (onSubmit == null) KeyboardActions.Default else KeyboardActions(onSearch = { onSubmit() }),
             singleLine = true,
             colors = if (glass) {
                 OutlinedTextFieldDefaults.colors(
@@ -433,15 +440,18 @@ fun DriveSearchField(query: String, onQuery: (String) -> Unit, placeholder: Stri
             },
             modifier = modifier.fillMaxWidth().dpadExit(),
             trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconTooltip(label = stringResource(Res.string.common_clear)) {
-                        IconButton(onClick = { onQuery("") }) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = stringResource(Res.string.common_clear)
-                            )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (query.isNotEmpty()) {
+                        IconTooltip(label = stringResource(Res.string.common_clear)) {
+                            IconButton(onClick = { onQuery("") }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(Res.string.common_clear)
+                                )
+                            }
                         }
                     }
+                    endAction?.invoke()
                 }
             }
         )

@@ -1,0 +1,14 @@
+<resources>
+    <string name="google_connect">Sign in with Google</string>
+    <string name="google_text">Chats and settings in Firebase · Media in Telegram</string>
+    <string name="google_previous">Last linked Telegram account</string>
+    <string name="google_disconnect">Sign out of Google</string>
+    <string name="google_retry">Sync interrupted · Tap to retry</string>
+    <string name="google_mismatch">Check the linked Telegram account or archive protection</string>
+    <string name="google_consent">Signing in syncs chats and settings with Google. Media stays in Telegram.</string>
+    <string name="google_media">Connect Telegram for photos, video and audio.</string>
+    <string name="google_media_saved">Messages synced · Connect Telegram for media</string>
+    <string name="google_progress">Syncing chats and settings…</string>
+    <string name="google_missing">Add a Google account in Android settings, then try again.</string>
+    <string name="google_sign_in_failed">Google sign-in failed. Tap to retry.</string>
+</resources>

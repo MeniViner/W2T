@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,16 @@ internal fun GalleryTabSelector(
     selected: GalleryTab,
     onSelect: (GalleryTab) -> Unit
 ) {
+    GalleryTabSelector(GalleryTab.entries.map { stringResource(it.labelRes) }, selected.ordinal) {
+        onSelect(GalleryTab.entries[it])
+    }
+}
+
+/** Reuse the native gallery selector for a scoped conversation without exposing drive albums. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun GalleryTabSelector(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    require(selected in labels.indices)
     val backdrop = LocalGlassBackdrop.current
     val compact = LocalPlatformCapabilities.current.usesPointerSelection
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -31,7 +42,7 @@ internal fun GalleryTabSelector(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
             ) {
-                TabButtons(selected, onSelect, backdrop, compact)
+                TabButtons(labels, selected, onSelect, backdrop, compact)
             }
         } else {
             Box(
@@ -40,7 +51,7 @@ internal fun GalleryTabSelector(
                     .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             ) {
-                TabButtons(selected, onSelect, null, compact)
+                TabButtons(labels, selected, onSelect, null, compact)
             }
         }
     }

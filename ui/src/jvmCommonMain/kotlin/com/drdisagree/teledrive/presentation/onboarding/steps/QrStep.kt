@@ -1,5 +1,7 @@
 package com.drdisagree.teledrive.presentation.onboarding.steps
 
+import com.drdisagree.teledrive.presentation.onboarding.LocalAccountForm
+import com.drdisagree.teledrive.resources.a_qr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,7 +71,7 @@ internal fun QrStep(
         icon = Icons.Filled.QrCode2,
         title = stringResource(Res.string.onboarding_qr_title),
         description = if (scanning) {
-            stringResource(Res.string.onboarding_qr_description)
+            stringResource(if (LocalAccountForm.current) Res.string.a_qr else Res.string.onboarding_qr_description)
         } else {
             stringResource(Res.string.onboarding_qr_same_device_description)
         }

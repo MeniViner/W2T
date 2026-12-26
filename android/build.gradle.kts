@@ -1,6 +1,10 @@
+import java.security.MessageDigest
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
 import com.android.build.api.variant.FilterConfiguration
 
 plugins {
+    id("com.google.gms.google-services")
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -13,9 +17,13 @@ android {
         version = release(37)
     }
 
+    // Both languages must remain available for an offline language change.
+    bundle { language { enableSplit = false } }
+    androidResources { localeFilters += setOf("en", "iw", "he") }
+
     defaultConfig {
         applicationId = "com.menis10tec.w2t"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 37
         versionCode = libs.versions.appVersionCode.get().toInt()
         versionName = libs.versions.appVersion.get()
@@ -72,6 +80,11 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    // Debug and QA must never contact the production Firebase project.
+    listOf("debug", "cloudQa", "review").forEach {
+        sourceSets.getByName(it).kotlin.srcDir("src/disabledGoogle/java")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -81,9 +94,11 @@ android {
         buildConfig = true
     }
     packaging {
-        jniLibs {
-            useLegacyPackaging = false
-        }
+        // Match the compressed APK distribution used for 0.1.3. Keep the default
+        // packaging for development and Play builds.
+        val compactApk = providers.gradleProperty("w2tCompactApk").orNull == "true"
+        jniLibs.useLegacyPackaging = compactApk
+        if (compactApk) dex.useLegacyPackaging = true
     }
 }
 
@@ -106,7 +121,18 @@ androidComponents {
     }
 }
 
+tasks.matching { it.name.endsWith("GoogleServices") && it.name != "processReleaseGoogleServices" }
+    .configureEach { enabled = false }
+
 dependencies {
+    add("releaseImplementation", platform("com.google.firebase:firebase-bom:35.3.0"))
+    add("releaseImplementation", "com.google.firebase:firebase-auth")
+    add("releaseImplementation", "com.google.firebase:firebase-firestore")
+    add("releaseImplementation", "androidx.credentials:credentials:1.6.0")
+    add("releaseImplementation", "androidx.credentials:credentials-play-services-auth:1.6.0")
+    add("releaseImplementation", "com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    add("releaseImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
+
     implementation(project(":shared"))
     implementation(project(":ui"))
 
@@ -177,5 +203,48 @@ dependencies {
     androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    add("cloudQaImplementation", libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+
+// Keep the approved W2T cloud, speech bubble and bookmark on Android 11+, round launchers
+// and Android 13 themed launchers. Update the digest only after approving a new icon family.
+val verifyW2tReleaseIcon = tasks.register("verifyW2tReleaseIcon") {
+    group = "verification"
+    val artwork = fileTree("src/main/res") { include("*/ic_w2t*") }
+    val overrides = fileTree("src/release/res") { include("*/ic_w2t*") }
+    val manifests = files("src/main/AndroidManifest.xml", "src/release/AndroidManifest.xml")
+    inputs.files(artwork, overrides, manifests)
+    doLast {
+        val sha = MessageDigest.getInstance("SHA-256")
+        check(overrides.isEmpty) { "Unexpected release override of W2T artwork" }
+        artwork.files.sortedWith(compareBy({ it.parentFile.name }, { it.name })).forEach {
+            sha.update((it.parentFile.name + "/" + it.name).toByteArray())
+            sha.update(it.readBytes())
+        }
+        val digest = sha.digest().joinToString("") { "%02x".format(it) }
+        check(digest == "b2d046c5555848aadb06a35e621b44a18fe52d595a575e2207f21d329c82c151") {
+            "The W2T launcher artwork differs from the approved brand"
+        }
+        val parser = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder()
+        for (file in manifests) {
+            val app = parser.parse(file).getElementsByTagName("application").item(0) as Element
+            val nodes = app.getElementsByTagName("*")
+            val ns = "http://schemas.android.com/apk/res/android"
+            for (index in -1 until nodes.length) {
+                val item = if (index == -1) app else nodes.item(index) as Element
+                if (item.tagName !in setOf("application", "activity", "activity-alias", "intent-filter")) continue
+                for (attr in listOf("icon", "roundIcon")) {
+                    if ((item === app && file.parentFile.name == "main") || item.hasAttributeNS(ns, attr))
+                        check(item.getAttributeNS(ns, attr) == "@mipmap/ic_w2t") {
+                            "Unexpected launcher $attr in $file"
+                        }
+                }
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyW2tReleaseIcon) }

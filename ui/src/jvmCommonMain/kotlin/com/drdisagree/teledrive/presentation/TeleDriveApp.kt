@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.compose.rememberNavController
+import com.drdisagree.teledrive.presentation.navigation.LocalOpenAccount
+import com.drdisagree.teledrive.presentation.navigation.Route
+import com.drdisagree.teledrive.presentation.navigation.navigateOnce
+import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
@@ -201,16 +206,28 @@ fun SignedOutDrive(
     onHandled: () -> Unit
 ) {
     TeleDriveFrame(state) {
-        PageHost {
-        overlays()
-        MainScaffold(
-            pendingShare = pendingShare,
-            onboardingComplete = true,
-            notificationDestination = shareDestination,
-            onDestinationHandled = onHandled,
-            onUpdateRequested = {},
-            driveMissing = kotlinx.coroutines.flow.emptyFlow()
-        )
+        // PageHost renders the reader beside the navigation tree, including readers
+        // opened from Files. Both need the same active navigation controller.
+        val navController = rememberNavController()
+        val account = com.drdisagree.teledrive.presentation.settings.LocalAccountEntry.current
+        CompositionLocalProvider(LocalOpenAccount provides {
+            if (account?.open() != true) {
+                navController.navigateOnce(Route.SettingsSection(SettingsSectionType.ACCOUNT.name))
+            }
+        }) {
+            PageHost {
+                account?.overlay?.invoke()
+                overlays()
+                MainScaffold(
+                    pendingShare = pendingShare,
+                    onboardingComplete = true,
+                    notificationDestination = shareDestination,
+                    onDestinationHandled = onHandled,
+                    onUpdateRequested = {},
+                    driveMissing = kotlinx.coroutines.flow.emptyFlow(),
+                    navController = navController
+                )
+            }
         }
     }
 }

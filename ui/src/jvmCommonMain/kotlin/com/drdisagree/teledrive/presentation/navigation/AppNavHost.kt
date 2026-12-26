@@ -41,6 +41,7 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
     verticalTabMotion: Boolean = false
 ) {
+    val forward = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val currentEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentEntry) { tabSwitch.end() }
     NavHost(
@@ -52,7 +53,7 @@ fun AppNavHost(
             when {
                 tab != null -> tabEnterFor(verticalTabMotion, tab)
                 isPeerSwitch() -> tabEnterFor(verticalTabMotion, movesForward())
-                else -> NavigationTransitions.sharedAxisEnter(forward = true)
+                else -> NavigationTransitions.sharedAxisEnter(forward = forward)
             }
         },
         exitTransition = {
@@ -60,7 +61,7 @@ fun AppNavHost(
             when {
                 tab != null -> tabExitFor(verticalTabMotion, tab)
                 isPeerSwitch() -> tabExitFor(verticalTabMotion, movesForward())
-                else -> NavigationTransitions.sharedAxisExit(forward = true)
+                else -> NavigationTransitions.sharedAxisExit(forward = forward)
             }
         },
         popEnterTransition = {
@@ -68,7 +69,7 @@ fun AppNavHost(
             when {
                 tab != null -> tabEnterFor(verticalTabMotion, tab)
                 isPeerSwitch() -> tabEnterFor(verticalTabMotion, movesForward())
-                else -> NavigationTransitions.sharedAxisEnter(forward = false)
+                else -> NavigationTransitions.sharedAxisEnter(forward = !forward)
             }
         },
         popExitTransition = {
@@ -76,7 +77,7 @@ fun AppNavHost(
             when {
                 tab != null -> tabExitFor(verticalTabMotion, tab)
                 isPeerSwitch() -> tabExitFor(verticalTabMotion, movesForward())
-                else -> NavigationTransitions.sharedAxisExit(forward = false)
+                else -> NavigationTransitions.sharedAxisExit(forward = !forward)
             }
         }
     ) {

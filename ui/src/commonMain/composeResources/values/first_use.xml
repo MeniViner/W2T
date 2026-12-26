@@ -1,0 +1,15 @@
+<resources>
+    <string name="a_api_title">Connect to Telegram</string>
+    <string name="a_api_intro">Sign in at my.telegram.org and choose API development tools. Open your application and copy its API ID and API Hash into the fields below.</string>
+    <string name="a_api_new">How do I create an application?</string>
+    <string name="a_api_create">On the Telegram site, fill in the application title, short name and required details. Choose Create application.</string>
+    <string name="a_api_copy">Copy App api_id into API ID, then App api_hash into API Hash. Keep both values private.</string>
+    <string name="a_api_unavailable">Open my.telegram.org in your browser.</string>
+    <string name="a_api_hide">Hide instructions</string>
+    <string name="a_phone">Choose the country code and enter the remaining digits of your Telegram number.</string>
+    <string name="a_phone_full">Enter your Telegram number starting with its country code.</string>
+    <string name="a_password">Enter your Telegram two-step verification password. Keep your W2T PIN separate.</string>
+    <string name="a_hint">Password hint · %1$s</string>
+    <string name="a_resend">Send again in %1$d seconds</string>
+    <string name="a_qr">Scan with a signed-in device, or choose phone sign-in below.</string>
+</resources>

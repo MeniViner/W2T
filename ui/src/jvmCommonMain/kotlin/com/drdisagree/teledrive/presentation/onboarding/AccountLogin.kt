@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.onboarding
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.drdisagree.teledrive.presentation.platform.LocalTelegramLinkOpener
@@ -28,8 +29,15 @@ private object ScanOnly : TelegramLinkOpener {
     override fun open(link: String) = false
 }
 
+internal val LocalAccountForm = staticCompositionLocalOf { false }
+
 @Composable
 fun AccountLogin(state: OnboardingUiState, actions: LoginActions) {
+    CompositionLocalProvider(LocalAccountForm provides true) { LoginStep(state, actions) }
+}
+
+@Composable
+private fun LoginStep(state: OnboardingUiState, actions: LoginActions) {
     val working = state.working
     val error = state.error
     when (state.step) {
@@ -47,7 +55,7 @@ fun AccountLogin(state: OnboardingUiState, actions: LoginActions) {
         }
         OnboardingStep.CODE -> CodeStep(
             working, error, state.codePhoneNumber, state.codeChannel, state.codeLength,
-            actions::submitCode, actions::resendCode
+            actions::submitCode, actions::resendCode, state.resendAtMillis
         )
         OnboardingStep.EMAIL_ADDRESS -> EmailAddressStep(working, error, actions::submitEmail)
         OnboardingStep.EMAIL_CODE -> EmailCodeStep(

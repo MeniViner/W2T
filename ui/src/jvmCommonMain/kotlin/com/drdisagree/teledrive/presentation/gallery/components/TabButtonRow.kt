@@ -19,14 +19,13 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.components.glass.GlassBackdrop
 import com.drdisagree.teledrive.presentation.components.glass.GlassStyles
 import com.drdisagree.teledrive.presentation.components.glass.liquidGlass
-import com.drdisagree.teledrive.presentation.gallery.GalleryTab
-import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TabButtonRow(
-    selected: GalleryTab,
-    onSelect: (GalleryTab) -> Unit,
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
     backdrop: GlassBackdrop?,
     compact: Boolean
 ) {
@@ -34,14 +33,14 @@ internal fun TabButtonRow(
         modifier = if (compact) Modifier else Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
-        GalleryTab.entries.forEachIndexed { index, tab ->
-            val checked = tab == selected
+        labels.forEachIndexed { index, label ->
+            val checked = index == selected
             ToggleButton(
                 checked = checked,
-                onCheckedChange = { onSelect(tab) },
+                onCheckedChange = { onSelect(index) },
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    GalleryTab.entries.lastIndex ->
+                    labels.lastIndex ->
                         ButtonGroupDefaults.connectedTrailingButtonShapes()
 
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -67,9 +66,9 @@ internal fun TabButtonRow(
                 )
             ) {
                 Text(
-                    text = stringResource(tab.labelRes),
+                    text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
+                    maxLines = if (labels.size == 2) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }

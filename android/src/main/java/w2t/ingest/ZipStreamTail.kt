@@ -8,6 +8,8 @@ internal class ZipStreamTail(input: InputStream) : FilterInputStream(input) {
   private val tail = ByteArray(65_557)
   private var position = 0
   private var size = 0
+  var consumed = 0L
+    private set
 
   override fun read(): Int {
     val value = `in`.read()
@@ -22,6 +24,9 @@ internal class ZipStreamTail(input: InputStream) : FilterInputStream(input) {
   }
 
   private fun append(bytes: ByteArray, offset: Int, length: Int) {
+    consumed += length
+    // Include the central directory and unsupported payloads in the input bound.
+    if (consumed > 9L * 1024 * 1024 * 1024) throw OperationFailure("ARCHIVE_LIMIT", "ZIP too large")
     if (length >= tail.size) {
       System.arraycopy(bytes, offset + length - tail.size, tail, 0, tail.size)
       position = 0

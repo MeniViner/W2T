@@ -30,5 +30,6 @@ data class OnboardingUiState(
     val backupMovies: Boolean = false,
     val autoBackupEnabled: Boolean = true,
     val wifiOnly: Boolean = false,
-    val finishing: Boolean = false
+    val finishing: Boolean = false,
+    val resendAtMillis: Long = 0L
 )

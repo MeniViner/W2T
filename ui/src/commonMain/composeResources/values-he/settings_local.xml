@@ -122,4 +122,21 @@
         <item>צבעוני</item>
     </string-array>
     <string name="w_device_theme">Material You · צבעי המכשיר</string>
+    <string name="language_english">English</string>
+    <string name="settings_app_icon">סמל האפליקציה</string>
+    <string-array name="launcher_icon_labels">
+        <item>קלאסי</item>
+        <item>בהיר</item>
+        <item>חצות</item>
+        <item>זכוכית חלבית</item>
+        <item>חימר</item>
+        <item>ניאון</item>
+        <item>שרטוט</item>
+        <item>קיפולי נייר</item>
+        <item>פיקסל</item>
+        <item>שקיעה</item>
+        <item>זוהר הקוטב</item>
+        <item>זהב</item>
+        <item>Monet</item>
+    </string-array>
 </resources>

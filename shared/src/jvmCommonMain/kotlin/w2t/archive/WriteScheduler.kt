@@ -120,6 +120,15 @@ class WriteScheduler(
         if (j.entries[op.id]?.final == messageId) j.entries.remove(op.id)
     }
 
+    /** Only from GuardedWrites.send while execute holds the writer lease, and only
+     * when preparation failed before entering any transport mutation. Keep rate gates. */
+    internal fun discardUnsubmitted(op: WriteOperation) = transaction { journal, _ ->
+        val entry = journal.entries.getValue(op.id)
+        check(entry.op == op && entry.pending == null && entry.final == null)
+        journal.entries.remove(op.id)
+        Unit
+    }
+
     fun pendingOperation(): WriteOperation? = transaction { journal, _ ->
         journal.entries.values.singleOrNull { it.final == null }?.op
     }

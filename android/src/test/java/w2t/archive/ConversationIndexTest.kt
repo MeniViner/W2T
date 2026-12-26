@@ -58,6 +58,31 @@ class ConversationIndexTest {
 
     private val index = ConversationIndex(fakeDocuments, scratchDir)
 
+    @Test fun trashSurvivesFreshClientAndOnlyExactDatedUndoIsAccepted() = runBlocking {
+        val file = File(temp, "transcript").apply { writeText("""{"magic":"W2T-TRANSCRIPT-V1"}""") }
+        val label = sha256(file.readBytes())
+        fakeDocuments.upload(label, file)
+        assertTrue(index.register("family", label))
+        val deletion = w2t.local.TrashChange(label, 1780000000000L, true, true)
+        assertFalse(index.changeTrash("family", deletion) { false })
+        assertTrue(index.changeTrash("family", deletion) { true })
+        val fresh = ConversationIndex(fakeDocuments, File(temp, "reinstall"))
+        val tombstone = fresh.catalog().entries.getValue("family")
+        assertTrue(tombstone.deleted && tombstone.keepMedia)
+        assertEquals(deletion.at, tombstone.trashAt)
+        val undo = deletion.copy(deleted = false, retain = false)
+        assertFalse(fresh.changeTrash("family", undo.copy(at = deletion.at - 1)) { true })
+        assertFalse(fresh.changeTrash("family", undo.copy(label = "b".repeat(64))) { true })
+        assertTrue(fresh.changeTrash("family", undo) { true })
+        assertEquals(label, index.getLatest("family"))
+        assertFalse(index.changeTrash("family", deletion) { true })
+        assertTrue(index.register("family", "d".repeat(64)))
+        assertFalse(index.changeTrash("family", deletion.copy(at = deletion.at + 1)) { true })
+        assertTrue(fresh.markDeleted("family"))
+        assertFalse(index.changeTrash("family", undo.copy(label = "d".repeat(64))) { true })
+        assertTrue(index.isDeleted("family"))
+    }
+
     @Test fun testRegisterAndGetLatest() = runBlocking {
         val conversationId = "chat-1"
         val label1 = "a".repeat(64)
@@ -72,7 +97,7 @@ class ConversationIndexTest {
 
     @Test fun testGetAllReturnsHistory() = runBlocking {
         val conversationId = "chat-1"
-        val labels = List(5) { "x".repeat(63) + it.toString() }
+        val labels = List(5) { "a".repeat(63) + it.toString() }
 
         labels.forEach { index.register(conversationId, it) }
 

@@ -11,14 +11,15 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 
 @UnstableApi
-class PartedTelegramDataSource(private val source: MediaByteSource) : BaseDataSource(true) {
+class PartedTelegramDataSource(private val createSource: () -> MediaByteSource) : BaseDataSource(true) {
+    private var source: MediaByteSource? = null
     constructor(
         telegramClient: TelegramClient,
         streamCrypto: StreamCrypto,
         parts: List<MediaPart>,
         encrypted: Boolean,
         contentKey: ByteArray?
-    ) : this(BufferedMediaByteSource(
+    ) : this({ BufferedMediaByteSource(
         PartedMediaByteSource(
             telegramClient = telegramClient,
             streamCrypto = streamCrypto,
@@ -26,7 +27,7 @@ class PartedTelegramDataSource(private val source: MediaByteSource) : BaseDataSo
             encrypted = encrypted,
             contentKey = contentKey
         )
-    ))
+    ) })
 
     private var uri: Uri? = null
     private var position: Long = 0
@@ -34,7 +35,11 @@ class PartedTelegramDataSource(private val source: MediaByteSource) : BaseDataSo
     private var opened = false
 
     override fun open(dataSpec: DataSpec): Long {
+        // Media3 reopens the same DataSource after seeking. A closed byte source
+        // has already discarded its buffers and cannot serve the next range.
+        check(source == null)
         transferInitializing(dataSpec)
+        val source = createSource().also { this.source = it }
         uri = dataSpec.uri
         position = dataSpec.position
 
@@ -56,7 +61,7 @@ class PartedTelegramDataSource(private val source: MediaByteSource) : BaseDataSo
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
         val toRead = minOf(length.toLong(), bytesRemaining).toInt()
-        val data = runTelegram("read") { source.read(position, toRead) }
+        val data = runTelegram("read") { checkNotNull(source).read(position, toRead) }
         if (data.isEmpty()) return C.RESULT_END_OF_INPUT
 
         System.arraycopy(data, 0, buffer, offset, data.size)
@@ -69,9 +74,11 @@ class PartedTelegramDataSource(private val source: MediaByteSource) : BaseDataSo
     override fun getUri(): Uri? = uri
 
     override fun close() {
+        val previous = source
+        source = null
+        runCatching { previous?.close() }
         if (opened) {
             opened = false
-            runCatching { source.close() }
             transferEnded()
         }
         uri = null

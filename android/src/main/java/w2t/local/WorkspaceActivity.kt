@@ -2,7 +2,12 @@ package w2t.local
 
 import android.app.Application
 import com.drdisagree.teledrive.domain.model.AppLanguage
-import com.drdisagree.teledrive.presentation.LocalLanguageSettings
+import com.drdisagree.teledrive.presentation.settings.AppLanguageRow
+import com.drdisagree.teledrive.presentation.settings.LocalAppLanguageRow
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.drdisagree.teledrive.presentation.LocalSecurePage
 import android.content.Intent
 import com.drdisagree.teledrive.presentation.navigation.LocalChats
@@ -30,6 +35,7 @@ import org.koin.core.context.startKoin
 import w2t.drive.localFilesModule
 
 class OfflineApplication : Application(), coil3.SingletonImageLoader.Factory {
+    internal val archive by lazy { w2t.cloud.ArchiveSessions(this) }
     private val files by inject<com.drdisagree.teledrive.domain.repository.FileRepository>()
     override fun newImageLoader(context: coil3.PlatformContext) = localImages(context, files)
 
@@ -47,9 +53,15 @@ class WorkspaceActivity : FragmentActivity() {
     private val pendingShare by inject<PendingShare>()
     private val home by viewModel<DeviceHome>()
 
-    private val account by viewModels<w2t.account.AccountSession>()
-    private val cloud by viewModels<w2t.cloud.CloudSession>()
+    private val sessions get() = (application as OfflineApplication).archive
+    private val account get() = sessions.account
+    private val cloud get() = sessions.cloud
     private val chats by viewModels<ChatSession>()
+
+    override fun onStart() {
+        super.onStart()
+        cloud.google.request()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -64,45 +76,55 @@ class WorkspaceActivity : FragmentActivity() {
         if (savedInstanceState == null) receive(intent)
         enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
-        cloud.observe(account)
         chats.cloud = cloud
         setContent {
+            LaunchedEffect(cloud.revision) { chats.refresh() }
             val stored = settings.preferences.collectAsStateWithLifecycle(null).value ?: return@setContent
             val languageManager = if (android.os.Build.VERSION.SDK_INT >= 33)
                 getSystemService(android.app.LocaleManager::class.java) else null
             val configured = stored.language.takeIf { it == AppLanguage.HEBREW || it == AppLanguage.ENGLISH } ?: AppLanguage.SYSTEM
+            var tags by remember { mutableStateOf(
+                if (android.os.Build.VERSION.SDK_INT >= 33 && languageManager != null)
+                    languageManager.applicationLocales.toLanguageTags() else ""
+            ) }
             val language = if (android.os.Build.VERSION.SDK_INT >= 33 && languageManager != null) {
-                val list = languageManager.applicationLocales
-                val osLanguage = if (list.isEmpty) AppLanguage.SYSTEM else AppLanguage.fromCode(list[0]?.toLanguageTag())
+                // System and an explicit language can resolve to the same locale, so
+                // returning from Settings does not necessarily recreate this activity.
+                DisposableEffect(languageManager) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME)
+                            tags = languageManager.applicationLocales.toLanguageTags()
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose { lifecycle.removeObserver(observer) }
+                }
                 LaunchedEffect(Unit) {
-                    if (configured != AppLanguage.SYSTEM && list.isEmpty) {
+                    if (configured != AppLanguage.SYSTEM && languageManager.applicationLocales.isEmpty) {
                         languageManager.applicationLocales = android.os.LocaleList.forLanguageTags(configured.code)
+                        tags = languageManager.applicationLocales.toLanguageTags()
                     }
                     if (stored.language != AppLanguage.SYSTEM) settings.update { it.copy(language = AppLanguage.SYSTEM) }
                 }
-                osLanguage
+                if (tags.isBlank()) configured else effectiveLanguage(AppLanguage.SYSTEM, tags)
             } else configured
-            val prefs = stored.copy(language = language)
+            val system = androidx.compose.ui.platform.LocalConfiguration.current
+            val prefs = stored.copy(language = effectiveLanguage(language, system.locales.toLanguageTags()))
             var securePages by remember { mutableIntStateOf(0) }
+            var secureWindow by remember { mutableStateOf(false) }
             LaunchedEffect(prefs.blockScreenCapture, prefs.appLockEnabled, securePages) {
                 val flag = WindowManager.LayoutParams.FLAG_SECURE
                 if (securePages > 0 || prefs.blockScreenCapture || prefs.appLockEnabled) window.addFlags(flag) else window.clearFlags(flag)
+                secureWindow = (window.attributes.flags and flag) != 0
             }
             val state = AppUiState(
                 loading = false, onboardingComplete = true, theme = prefs.theme, language = prefs.language,
                 themeColor = prefs.themeColor, themeStyle = prefs.themeStyle, pureBlack = prefs.pureBlack,
                 liquidGlass = prefs.liquidGlass, compactLayout = prefs.layoutDensity == LayoutDensity.COMPACT
             )
-            val system = androidx.compose.ui.platform.LocalConfiguration.current
             val localized = remember(system,prefs.language) {
-                val language = when (prefs.language) {
-                    com.drdisagree.teledrive.domain.model.AppLanguage.SYSTEM -> null
-                    com.drdisagree.teledrive.domain.model.AppLanguage.HEBREW -> "he"
-                    else -> "en"
-                }
-                if (language == null) resources else createConfigurationContext(
-                    android.content.res.Configuration(system).apply { setLocale(java.util.Locale.forLanguageTag(language)) }
-                ).resources
+                createConfigurationContext(android.content.res.Configuration(system).apply {
+                    setLocale(java.util.Locale.forLanguageTag(prefs.language.code))
+                }).resources
             }
             ProvideTvFocus {
                 ProvidePlatformActions {
@@ -114,9 +136,33 @@ class WorkspaceActivity : FragmentActivity() {
                             val chatTab: @Composable () -> Unit = remember { { Chats(chats, cloud) } }
                             val filesTab: @Composable () -> Unit = remember { { MediaLibrary(chats,cloud) } }
                             val prefsTab: @Composable () -> Unit = { ChatPreferences() }
-                            val setLanguage: ((String) -> Unit)? = if (android.os.Build.VERSION.SDK_INT >= 33 && languageManager != null)
-                                { tag -> languageManager.applicationLocales = android.os.LocaleList.forLanguageTags(tag) } else null
-                            CompositionLocalProvider(LocalLanguageSettings provides setLanguage,
+                            val languageRow = remember(prefs.language, language) { AppLanguageRow(
+                                effective = prefs.language,
+                                systemDefault = language == AppLanguage.SYSTEM,
+                                openSystem = {
+                                    android.os.Build.VERSION.SDK_INT >= 33 && languageManager != null && openAppLanguageSettings(android.os.Build.VERSION.SDK_INT, packageName) { uri ->
+                                        startActivity(Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
+                                            android.net.Uri.parse(uri)))
+                                    }
+                                },
+                                select = { choice ->
+                                    if (android.os.Build.VERSION.SDK_INT >= 33 && languageManager != null) {
+                                        languageManager.applicationLocales = android.os.LocaleList.forLanguageTags(choice.code)
+                                        tags = languageManager.applicationLocales.toLanguageTags()
+                                    } else lifecycleScope.launch { settings.update { it.copy(language = choice) } }
+                                }
+                            ) }
+                            val platformFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+                            val feedback = remember(platformFeedback) {
+                                TouchFeedback(getSharedPreferences("w2t.device", 0), platformFeedback)
+                            }
+                            CompositionLocalProvider(LocalAppLanguageRow provides languageRow,
+                                androidx.compose.ui.platform.LocalHapticFeedback provides feedback,
+                                com.drdisagree.teledrive.presentation.settings.sections.LocalTouchFeedbackRow provides {
+                                    TouchFeedbackSetting(feedback)
+                                },
+                                w2t.cloud.LocalVideoWindowSecure provides (secureWindow || securePages > 0 ||
+                                    prefs.blockScreenCapture || prefs.appLockEnabled),
                                 com.drdisagree.teledrive.presentation.LocalEffectiveLanguage provides language,
                                 LocalSecurePage provides { body ->
                                     DisposableEffect(Unit) {
@@ -128,6 +174,7 @@ class WorkspaceActivity : FragmentActivity() {
                                 },
                                 androidx.compose.ui.platform.LocalResources provides localized,
                                 androidx.compose.ui.platform.LocalConfiguration provides localized.configuration,
+                                com.drdisagree.teledrive.presentation.settings.LocalChatAbout provides { ChatAbout() },
                                 LocalHomePresenter provides home, LocalChats provides chatTab,
                                 com.drdisagree.teledrive.presentation.navigation.LocalMediaLibrary provides filesTab,
                                 com.drdisagree.teledrive.presentation.navigation.LocalChatSettings provides prefsTab,

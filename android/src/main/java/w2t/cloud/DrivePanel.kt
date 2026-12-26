@@ -25,18 +25,52 @@ import w2t.drive.Discovery
 internal fun DrivePanel(session: CloudSession) {
     var prompt by remember { mutableIntStateOf(0) }
     val found = session.found
-    var optIn by remember { mutableStateOf(false) }
-    var confirmPlain by remember { mutableStateOf(false) }
-    var disable by remember { mutableStateOf(false) }
+    val drive = session.bound
+    val recoveryAvailable by produceState(false, drive, found, session.revision) {
+        value = session.mayFindArchive(drive)
+    }
+    session.recoveryChoice?.let { choice ->
+        com.drdisagree.teledrive.presentation.components.ConfirmDialog(
+            title = tr(R.string.archive_recovery_title),
+            message = tr(R.string.recovery_switch, choice.count),
+            confirmLabel = tr(R.string.archive_recovery_confirm), destructive = false,
+            onConfirm = { session.findArchive(choice) }, onDismiss = session::dismissRecovery
+        )
+    }
+    val imports by produceState(emptyList<String>(), drive, session.revision) {
+        value = emptyList()
+        if (drive != null) value = session.unassigned(drive)
+    }
+    var confirmImports by remember(drive) { mutableStateOf<List<String>?>(null) }
+    confirmImports?.takeIf { drive != null && it == imports }?.let { selected ->
+        com.drdisagree.teledrive.presentation.components.ConfirmDialog(
+            title = tr(R.string.rc2_assign),
+            message = tr(R.string.rc2_assign_detail, selected.size),
+            confirmLabel = tr(R.string.rc2_assign_confirm),
+            destructive = false,
+            onConfirm = { confirmImports = null; session.adopt(checkNotNull(drive), selected) },
+            onDismiss = { confirmImports = null }
+        )
+    }
     val status = when {
         session.status != 0 -> tr(session.status) + if (session.errorCode == 0) "" else " · " + tr(R.string.chat_code,session.errorCode)
         found == Discovery.Inaccessible -> tr(R.string.cloud_drive_denied)
         found == Discovery.Ambiguous -> tr(R.string.cloud_drive_ambiguous)
         else -> null
     }
-    SettingsGroup(tr(R.string.chat_connected)) {
+    var options by remember(drive) { mutableStateOf(false) }
+    val online = w2t.account.LocalLoginOnline.current
+    SettingsGroup {
+        if (drive != null) add {
+            BackupRow(tr(R.string.v5_found), status, Icons.Rounded.CloudDone,
+                tr(R.string.v5_options)) { options = !options }
+        }
+        if (recoveryAvailable && (options || drive == null && !session.busy)) add {
+            SettingsClickRow(tr(R.string.archive_recovery_title), { session.findArchive() },
+                icon = Icons.Rounded.Search, enabled = !session.busy && !session.syncingMedia)
+        }
         if (session.bound != null) {
-            add {
+            add(visible = options || session.syncingMedia || session.failedMedia) {
                 SettingsClickRow(
                     title = tr(if (session.syncingMedia) R.string.backup_syncing else R.string.w_auto),
                     onClick = null,
@@ -48,48 +82,37 @@ internal fun DrivePanel(session: CloudSession) {
                     }
                 )
             }
-            add {
-                SettingsSwitchRow(tr(R.string.f_protect),session.encryptMedia, { checked ->
-                    when {
-                        !checked -> disable = true
-                        session.bound?.canEncrypt == true -> session.setEncryption(true)
-                        else -> prompt = R.string.f_protect
-                    }
-                }, icon = Icons.Rounded.EnhancedEncryption, enabled = !session.syncingMedia && !session.busy)
+            if (drive != null && imports.isNotEmpty()) add {
+                SettingsClickRow(tr(R.string.rc2_assign), { confirmImports = imports },
+                    tr(R.string.rc2_local_count, imports.size), icon = Icons.Rounded.CloudUpload,
+                    enabled = !session.busy)
+            }
+            // Existing protected drives retain their unlock flow. Conversion requires
+            // independently verified recovery and migration before it is offered.
+            if (session.encryptMedia) add {
+                SettingsClickRow(tr(R.string.media_protected), null, icon = Icons.Rounded.EnhancedEncryption)
             }
             if (session.failedMedia) add {
                 SettingsClickRow(tr(R.string.chat_retry),session::retryMedia,tr(R.string.chat_upload_failed))
             }
-            add { SettingsClickRow(tr(R.string.cloud_drive_lock),session::lock,icon = Icons.Rounded.Lock,enabled = !session.busy && !session.syncingMedia) }
+            if (session.passwordRequired || drive?.canEncrypt == true || (found as? Discovery.Found)?.drive?.marker?.startsWith("#w2t-v3:") == false) add { SettingsClickRow(tr(R.string.cloud_drive_lock),session::lock,icon = Icons.Rounded.Lock,enabled = !session.busy && !session.syncingMedia) }
+        } else if (!online) {
+            add { SettingsClickRow(tr(R.string.v5_offline), null, icon = Icons.Rounded.CloudOff) }
         } else if (session.busy) {
-            add { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
-        } else if (found is Discovery.Found || found == Discovery.Missing) {
-            val label = if (found == Discovery.Missing) R.string.cloud_drive_create else R.string.cloud_drive_unlock
-            if (found == Discovery.Missing) add {
-                SettingsSwitchRow(tr(R.string.f_protect),optIn,{optIn = it})
+            add { LookupProgress() }
+        } else if (found is Discovery.Found &&
+            (!found.drive.marker.startsWith("#w2t-v3:") || session.passwordRequired)) {
+            add { SettingsClickRow(tr(R.string.cloud_drive_unlock), { prompt = R.string.cloud_drive_unlock }, status) }
+        } else {
+            add {
+                BackupRow(tr(if (session.status == R.string.chat_lookup_failed) R.string.chat_lookup_failed
+                    else R.string.v5_unknown), status.takeUnless { session.status == R.string.chat_lookup_failed },
+                    Icons.Rounded.CloudOff, tr(R.string.v5_retry), session::reconnect)
             }
-            val needsKey = if (found is Discovery.Found)
-                !found.drive.marker.startsWith("#w2t-v3:") || session.passwordRequired else optIn
-            add { SettingsClickRow(tr(label),{
-                if (needsKey) prompt = label else confirmPlain = true
-            },status) }
-            if (status != null) add { SettingsClickRow(tr(R.string.chat_retry),session::discover) }
-        } else add { SettingsClickRow(tr(R.string.chat_retry),session::discover,status) }
+        }
     }
-    if (confirmPlain || disable) com.drdisagree.teledrive.presentation.ActionPage(
-        onDismissRequest = { confirmPlain = false; disable = false },
-        title = { Text(tr(if (disable) R.string.f_disable else R.string.cloud_drive_create)) },
-        text = { Text(tr(if (disable) R.string.f_new_only else R.string.f_plain_notice)) },
-        confirmButton = { TextButton(onClick = {
-            if (disable) session.setEncryption(false) else session.open(charArrayOf(),found == Discovery.Missing)
-            confirmPlain = false
-            disable = false
-        }) { Text(tr(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = { confirmPlain = false; disable = false }) { Text(tr(android.R.string.cancel)) } }
-    )
     if (prompt != 0) SecretPrompt(prompt, { prompt = 0 }) { pass ->
-        if (prompt == R.string.f_protect) session.enableEncryption(pass)
-        else session.open(pass, prompt == R.string.cloud_drive_create)
+        session.open(pass, create = false)
         prompt = 0
     }
 }
@@ -239,4 +262,27 @@ private fun SecretPrompt(action: Int, dismiss: () -> Unit, accept: (CharArray) -
         },
         dismissButton = { TextButton(onClick = dismiss) { Text(tr(android.R.string.cancel)) } }
     )
+}
+
+@Composable
+internal fun BackupRow(title: String, detail: String?, icon: androidx.compose.ui.graphics.vector.ImageVector,
+                      action: String, click: () -> Unit) {
+    BoxWithConstraints {
+        val stacked = maxWidth < 320.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+        val button: @Composable () -> Unit = {
+            TextButton(onClick = click, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+        }
+        Column {
+            SettingsClickRow(title, null, detail, icon = icon, trailing = if (stacked) null else button)
+            if (stacked) Box(Modifier.padding(horizontal = 16.dp)) { button() }
+        }
+    }
+}
+
+@Composable
+internal fun LookupProgress() {
+    Column {
+        SettingsClickRow(tr(R.string.v5_check), null, tr(R.string.v5_continue), icon = Icons.Rounded.CloudQueue)
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    }
 }

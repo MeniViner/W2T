@@ -14,15 +14,23 @@ data class SaveOptions(
     val timestampFolder: String? = null,
     val duplicate: DuplicatePolicy = DuplicatePolicy.SKIP,
     val zoneId: String = "UTC",
-    val displayName: String? = null
+    val displayName: String? = null,
+    val conversationId: String? = null,
+    val combineVisuals: Boolean = true
 ) {
     internal fun segments(mime: String): List<String> = buildList {
+        if (conversationId != null) add("W2T")
         add(cleanLabel(folder, "W2T"))
         if (!timestampFolder.isNullOrBlank()) add(cleanSegment(timestampFolder))
         if (groupBySender) add(cleanLabel(sender.orEmpty(), "Unknown sender"))
         if (groupByType) add(when {
+            mime == "image/gif" && conversationId != null -> "GIFs"
             mime == "image/webp" || mime == "image/gif" -> "Stickers"
+            !combineVisuals && mime.startsWith("image/") -> "Photos"
+            !combineVisuals && mime.startsWith("video/") -> "Videos"
             mime.startsWith("image/") || mime.startsWith("video/") -> "Media"
+            conversationId != null && mime.startsWith("audio/") &&
+                mime != "audio/opus" && !displayName.orEmpty().endsWith(".opus", ignoreCase = true) -> "Audio"
             mime.startsWith("audio/") -> "Voice notes"
             mime == "application/octet-stream" -> "Other"
             else -> "Documents"
@@ -63,4 +71,17 @@ internal data class OutputIdentity(
     fun authorizes(actual: OutputIdentity?, packageName: String, expected: String, observed: String): Boolean =
         actual == this && owner == packageName && generation > 0 && version.isNotBlank() &&
             path.startsWith("Download/") && expected.isNotBlank() && expected == observed
+}
+
+/** Resolve title collisions once. Subsequent renames continue to use the already chosen directory. */
+internal fun availableConversationName(title: String, existing: Collection<String>): String {
+    val base = cleanLabel(title, "Imported Chat")
+    val used = existing.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+    if (base.lowercase(Locale.ROOT) !in used) return base
+    for (number in 2..used.size + 2) {
+        val suffix = " ($number)"
+        val candidate = base.take(54 - suffix.length) + suffix
+        if (candidate.lowercase(Locale.ROOT) !in used) return candidate
+    }
+    error("Folder list changed")
 }
