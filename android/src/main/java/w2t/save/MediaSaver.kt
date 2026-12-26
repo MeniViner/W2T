@@ -61,8 +61,11 @@ object MediaSaver {
         return options.copy(folder = name)
     }
 
+    private fun keepFolders(context: Context) =
+        context.getSharedPreferences("chat.import", 0).getBoolean("keepFolders", true)
+
     internal fun savedDirectory(context: Context, conversationId: String?): Uri {
-        val name = conversationId?.let {
+        val name = conversationId?.takeIf { keepFolders(context) }?.let {
             context.getSharedPreferences("saved-conversation-folders", Context.MODE_PRIVATE).getString(it, null)
         }
         val root = "primary:" + Environment.DIRECTORY_DOWNLOADS + "/W2T"
@@ -85,7 +88,8 @@ object MediaSaver {
                 val mime = extensionMime(extension).ifBlank {
                     MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
                 }
-                val segments = conversationFolder(context, options).segments(mime)
+                val segments = if (tree == null && options.conversationId != null && !keepFolders(context))
+                    listOf("W2T") else conversationFolder(context, options).segments(mime)
                 val folder = destination(context, tree, segments)
                 val sourceHash = source.inputStream().use { transfer(it) }
                 val namespace = (tree?.toString() ?: "Downloads") + "/" + segments.joinToString("/")

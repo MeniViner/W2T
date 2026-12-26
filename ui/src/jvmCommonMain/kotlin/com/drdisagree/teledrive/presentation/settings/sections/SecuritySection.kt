@@ -319,7 +319,7 @@ internal fun LocalSecurityControls(state: SettingsUiState, presenter: SettingsPr
     val subtitle = stringResource(Res.string.settings_require_fingerprint_screen_lock)
     var message by remember { mutableStateOf<String?>(null) }
     var chooseTimeout by remember { mutableStateOf(false) }
-    SettingsGroup(stringResource(Res.string.settings_group_privacy)) {
+    SettingsGroup(prompt) {
         add(visible = lock != null) {
             SettingsSwitchRow(
                 title = prompt,
@@ -334,17 +334,20 @@ internal fun LocalSecurityControls(state: SettingsUiState, presenter: SettingsPr
                 }
             )
         }
-        add(visible = prefs.appLockEnabled && lock != null) {
+        add(visible = lock != null) {
             SettingsClickRow(
                 title = stringResource(Res.string.settings_auto_lock),
                 subtitle = lockTimeoutLabel(prefs.autoLockTimeoutMinutes),
                 icon = Icons.Filled.LockClock,
+                enabled = prefs.appLockEnabled,
                 onClick = { chooseTimeout = true }
             )
         }
-        add(visible = prefs.appLockEnabled && lock != null) {
-            SettingsClickRow(stringResource(Res.string.home_lock_app), lock, icon = Icons.Filled.Lock)
+        add(visible = lock != null) {
+            SettingsClickRow(stringResource(Res.string.home_lock_app), lock, icon = Icons.Filled.Lock, enabled = prefs.appLockEnabled)
         }
+    }
+    SettingsGroup(stringResource(Res.string.settings_group_privacy)) {
         add { CaptureProtectionRow(state, presenter) }
     }
     if (chooseTimeout) {

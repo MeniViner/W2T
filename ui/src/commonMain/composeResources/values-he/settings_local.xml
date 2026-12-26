@@ -24,7 +24,7 @@
     <string name="settings_section_security_subtitle">נעילת היישום והצפנה</string>
     <string name="settings_section_security_title">אבטחה</string>
     <string name="settings_section_storage_subtitle">מטמון וריקון אוטומטי של סל המחזור</string>
-    <string name="settings_section_storage_title">שמירה</string>
+    <string name="settings_section_storage_title">שמירה ואחסון</string>
     <string name="settings_group_privacy">פרטיות</string>
     <string name="settings_block_screenshots">חסימת צילומי מסך</string>
     <string name="settings_hides_app_screenshots_screen">הסתרת התוכן בצילומי מסך, בהקלטות ובתצוגת היישומים האחרונים</string>

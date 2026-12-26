@@ -5,6 +5,7 @@ import android.net.Uri
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -232,7 +233,7 @@ internal fun ConversationDetails(
                 CircularProgressIndicator()
             }
             else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (state.tab == DetailsTab.MEDIA) 96.dp else 148.dp),
+                columns = if (state.tab == DetailsTab.MEDIA) GridCells.Adaptive(96.dp) else GridCells.Fixed(1),
                 state = grid, contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxSize().padding(padding).testTag("conversation-details-grid")
@@ -244,6 +245,8 @@ internal fun ConversationDetails(
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             ConversationAvatar(id, chat.title, Modifier.size(72.dp))
                             Text(chat.title, style = MaterialTheme.typography.headlineSmall)
+                            Text(tr(R.string.st_summary, chat.messages.size, chat.media.size),
+                                style = MaterialTheme.typography.bodyMedium)
                             content?.let { data ->
                                 fun size(bytes: Long?) = bytes?.let { "\u2066" + Formatter.formatShortFileSize(context, it) + "\u2069" } ?: "—"
                                 Text(tr(R.string.details_usage, size(data.localBytes), size(data.verifiedBytes)),
@@ -255,12 +258,19 @@ internal fun ConversationDetails(
                                     Spacer(Modifier.width(8.dp))
                                     Text(tr(R.string.details_manage))
                                 }
-                                TextButton(onBackup) { Text(tr(status)) }
+                                TextButton(onBackup) {
+                                    Icon(if (status == R.string.backup_ready || status == R.string.st_synced) Icons.Rounded.CloudDone else Icons.Rounded.CloudQueue, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(tr(status))
+                                }
                             }
                         }
                         if (!selected) {
                             if (state.expanded) {
-                                ConversationPhotoActions(id, chat.title, participants)
+                                val self by produceState<String?>(null, id, participants) {
+                                    value = withContext(Dispatchers.IO) { vm.library.selfName(id, chat.title, participants) }
+                                }
+                                ConversationPhotoActions(id, chat.title, participants, self)
                                 actions()
                             }
                         }
@@ -293,7 +303,33 @@ internal fun ConversationDetails(
                     items(section.rows, key = { it.id }) { row ->
                         val label = if (row.group == Group.VOICE) tr(R.string.w_voice) else row.name
                         val marked = row.id in state.selected
-                        FileGridItem(row.detailFile(label), marked, showFavorite = false,
+                        if (state.tab != DetailsTab.MEDIA) {
+                            val voice = row.group == Group.VOICE
+                            val icon = when (row.group) {
+                                Group.VOICE -> Icons.Rounded.Mic
+                                Group.AUDIO -> Icons.Rounded.MusicNote
+                                Group.GIFS, Group.STICKERS -> Icons.Rounded.Image
+                                else -> Icons.Rounded.Description
+                            }
+                            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                                .semantics { this.selected = marked }
+                                .combinedClickable(onClick = { open(row) }, onLongClick = { toggle(row) }),
+                                shape = MaterialTheme.shapes.large,
+                                color = if (marked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(if (marked) Icons.Rounded.CheckCircle else icon, null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                        val info = if (voice) row.message?.let { chat.messages.getOrNull(it)?.sender } else null
+                                        Text(listOfNotNull(info, Formatter.formatShortFileSize(context, row.bytes)).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (state.tab == DetailsTab.AUDIO) Icon(Icons.Rounded.PlayCircle, null)
+                                    else IconButton({ toggle(row) }) { Icon(Icons.Rounded.CheckCircleOutline, tr(R.string.f_select)) }
+                                }
+                            }
+                        } else FileGridItem(row.detailFile(label), marked, showFavorite = false,
                             onClick = { open(row) }, onLongClick = { toggle(row) },
                             compact = state.tab == DetailsTab.MEDIA,
                             modifier = Modifier.semantics {

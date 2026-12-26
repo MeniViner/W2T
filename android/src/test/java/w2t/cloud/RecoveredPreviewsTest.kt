@@ -14,6 +14,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecoveredPreviewsTest {
+    @Test fun clearInvalidatesInflightPreviewWithoutDiscardingOtherAccounts() = runBlocking {
+        val pool = PreviewPool()
+        val other = PreviewPool()
+        other.load("x") { ByteArray(3) }
+        pool.load("x") { ByteArray(2) }
+        assertEquals(2, pool.size)
+        pool.load("y") { pool.clear(); ByteArray(4) }
+        assertEquals(0, pool.size)
+        assertEquals(3, other.size)
+        assertNull(pool.load("x") { null })
+    }
+
     @Test fun coalescesOneVisibleDigestAndBoundsPhysicalBytesAcrossSessions() = runBlocking {
         val a = PreviewPool(maxBytes = 10)
         val b = PreviewPool(maxBytes = 10)

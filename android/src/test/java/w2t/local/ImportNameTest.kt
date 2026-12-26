@@ -9,6 +9,24 @@ import org.junit.rules.TemporaryFolder
 class ImportNameTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun sharedOwnerDoesNotMakeDifferentPeersACandidate() = runBlocking {
+        val host = HostLibrary(temp.newFolder())
+        fun input(peer: String, owner: String) = temp.newFile("$peer.txt").apply {
+            writeText("23/03/2020, 12:00 - $owner: Hello $peer\n23/03/2020, 12:01 - $peer: Hi")
+        }
+        val first = host.ingest(input("Noa", "Dana"))
+        host.library.setSelfName(first.conversationId, "Dana")
+        val staged = host.stage(input("Eli", "Dana"))
+        assertEquals(ImportPlan.New, host.library.plan(staged))
+        val second = host.library.commitNew(staged)
+        assertEquals("Dana", host.library.selfName(second.conversationId, second.title, listOf("Dana", "Eli")))
+        host.storage.preferences("chat.import").edit().remove(importNameKey(null)).commit()
+        val third = host.library.commitNew(host.stage(input("Lee", "DANA")))
+        assertEquals("DANA", host.library.selfName(third.conversationId, third.title, listOf("DANA", "Lee")))
+        host.library.setSelfName(third.conversationId, null)
+        assertNull(host.library.selfName(third.conversationId, third.title, listOf("DANA", "Lee")))
+    }
+
     @Test fun ambiguousOrAbsentNamesStayNeutral() {
         assertNull(importedSelf("Dana", listOf("Dana", "DANA")))
         assertNull(importedSelf("Dana", listOf("Daniel")))

@@ -135,7 +135,7 @@ class WorkspaceActivity : FragmentActivity() {
                         ) {
                             val chatTab: @Composable () -> Unit = remember { { Chats(chats, cloud) } }
                             val filesTab: @Composable () -> Unit = remember { { MediaLibrary(chats,cloud) } }
-                            val prefsTab: @Composable () -> Unit = { ChatPreferences() }
+                            val prefsTab: @Composable () -> Unit = { ChatPreferences(chats) }
                             val languageRow = remember(prefs.language, language) { AppLanguageRow(
                                 effective = prefs.language,
                                 systemDefault = language == AppLanguage.SYSTEM,

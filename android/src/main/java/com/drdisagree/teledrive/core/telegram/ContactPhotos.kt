@@ -24,6 +24,32 @@ internal fun contactQuery(title: String, participants: Collection<String>): Stri
     return name.takeIf { participants.any { normalizedContact(it) == name } }
 }
 
+internal fun contactQueries(title: String, participants: Collection<String>, self: String?): List<String> {
+    if (participants.size !in 1..2) return emptyList()
+    val owner = self?.let(::normalizedContact)
+        ?: participants.singleOrNull { w2t.local.sentByMe(it, null) }?.let(::normalizedContact)
+    val peer = participants.map(::normalizedContact).filterNot { it == owner }.singleOrNull()
+    val exact = contactQuery(title, participants)
+    val labels = listOfNotNull(peer, exact, normalizedContact(title)).distinct()
+        .filter { it != owner && it.length in 1..128 && !it.any(Char::isISOControl) }
+    return labels.flatMap { label ->
+        val phone = Regex("""(?<![0-9])\+?[0-9][0-9() -]{6,}[0-9](?![0-9])""").find(label)
+        val cleanName = label.replace(Regex("""[^\p{L}\p{M}\p{N} ]+"""), " ").trim()
+        listOfNotNull(phone?.value?.let(::normalizedContact), label, normalizedContact(cleanName),
+            phone?.let { normalizedContact(label.removeRange(it.range).trim(' ', '-', '(', ')')) })
+    }.filter { it.isNotBlank() && it != owner && it.length <= 128 }.distinct().sortedByDescending { it.all(Char::isDigit) }.take(4)
+}
+
+internal fun internationalPhone(query: String): String? {
+    if (query.length !in 8..15 || !query.all(Char::isDigit)) return null
+    return when {
+        query.startsWith("00") -> query.drop(2)
+        query.startsWith("05") && query.length == 10 -> "972" + query.drop(1)
+        query.startsWith("0") -> null
+        else -> query
+    }
+}
+
 internal class ContactPhoto(val name: String, val identity: String, val bytes: ByteArray)
 
 /** No write operation, arbitrary user search, file ID or TDLib request crosses this boundary. */
@@ -33,7 +59,7 @@ internal interface ContactDirectory {
 }
 
 internal class Contact(
-    val name: String, val username: String?, val phone: String, val thumbnail: suspend () -> ByteArray?
+    val name: String, val username: String?, val phone: String, val resolvedNumber: String? = null, val thumbnail: suspend () -> ByteArray?
 )
 
 internal sealed interface PhotoResult {
@@ -70,7 +96,10 @@ internal class PhotoLookup(
                 if (contact == null) continue
                 val number = normalizedContact(contact.phone)
                 if (normalizedContact(contact.name) != query &&
-                    !(query.length >= 8 && query.all(Char::isDigit) && query == number)) continue
+                    contact.username?.let { "@${it.lowercase(Locale.ROOT)}" } != query &&
+                    !(query.length >= 8 && query.all(Char::isDigit) &&
+                        (query == number || query == contact.resolvedNumber ||
+                            internationalPhone(query)?.let { it == internationalPhone(number) } == true))) continue
                 matched = true
                 checkSession()
                 val bytes = contact.thumbnail()

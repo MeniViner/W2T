@@ -38,4 +38,11 @@ arm="W2T-$version-arm64-v8a.apk"
 "$tools/aapt" dump badging "$out/$arm" > "$out/../manifest-check-arm64.txt"
 grep -F "package: name='com.menis10tec.w2t' versionCode='$code' versionName='$version'" "$out/../manifest-check-arm64.txt"
 grep -Fx "native-code: 'arm64-v8a'" "$out/../manifest-check-arm64.txt"
-(cd "$out" && shasum -a 256 "$name" "$arm" > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+ln -f "$apk" "$out/W2T-android.apk"
+ln -f "$out/$arm" "$out/W2T-arm64-v8a.apk"
+(cd "$out" && shasum -a 256 "$name" "$arm" W2T-android.apk W2T-arm64-v8a.apk > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+
+# Publish all four names with SHA256SUMS.txt on the same vX.Y.Z release.
+# The in-app installer checks the GitHub asset digest on that exact tag.
+printf 'Stable URLs after publishing as latest\n'
+printf 'https://github.com/MeniViner/W2T/releases/latest/download/%s\n' W2T-android.apk W2T-arm64-v8a.apk

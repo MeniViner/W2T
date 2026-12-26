@@ -60,6 +60,7 @@ internal data class Snapshot(
     fun metadata() = JSONObject().apply {
         val last = messages.lastOrNull()
         put("last", last?.epochMillis ?: created)
+        put("snippetAttachment", last?.attachment != null)
         put("snippet", last?.let { (it.attachment ?: it.text).take(120) }.orEmpty())
         put("uncertain", uncertain); put("title", title); put("zone", zone); put("dayFirst", dayFirst)
         put("transcript", transcript.relativeTo(dir).path)
@@ -354,6 +355,9 @@ internal class Library(
 
     fun isInVisibleTrash(record: Record): Boolean =
         inActiveScope(record) && (!remotelyDeleted(record) || recoverableEdit(record)) && locallyTrashed(record)
+
+    fun showInTrash(record: Record) = isInVisibleTrash(record) &&
+        (!storage.preferences("chat.import").getBoolean("hideExpired", true) || canRestore(record))
 
     fun trashedRecords(): List<Record> = allRecords().filter(::isInVisibleTrash)
 
@@ -1070,8 +1074,11 @@ internal class Library(
         val fingerprint = fingerprintOf(s)
         if (separates(record.conversationId, s.hash, fingerprint)) return null
         val incoming = participantsOf(s.messages).toSet()
-        val titleMatch = normalizeTitle(s.title) in (record.aliases() + record.title).map(::normalizeTitle)
+        val titleMatch = w2t.chat.meaningfulTitle(s.title) && normalizeTitle(s.title) in (record.aliases() + record.title).map(::normalizeTitle)
         val known = record.participants().toSet()
+        // Distinct two-person conversations sometimes contain the same outgoing
+        // broadcast. Do not align them on the author alone, even with matching times.
+        if (!titleMatch && known.size == 2 && incoming.size == 2 && known != incoming) return null
         val senderHit = known.isEmpty() || known.any { it in incoming }
         if (!titleMatch && !senderHit) return null
         val existing = runCatching { open(record) }.getOrNull() ?: return null
@@ -1091,6 +1098,9 @@ internal class Library(
         val evidence = alignment?.let { identityEvidence(existing.messages, s.messages, it) }
         val strong = !conflict && evidence?.automatic == true && zoneCompatible &&
             existingSenders.intersect(incoming).isNotEmpty()
+        // A single shared sender is commonly the archive owner. Different peers
+        // need independent evidence before showing even a manual comparison.
+        if (!titleMatch && !strong && existingSenders.intersect(incoming).size < 2) return null
         val candidate = IdentityCandidate(
             record, alignment.takeUnless { conflict }, existingSenders.toList(),
             existing.messages.firstOrNull()?.epochMillis, existing.messages.lastOrNull()?.epochMillis,
@@ -1143,7 +1153,7 @@ internal class Library(
         val stored = s.copy(aliases = listOf(s.title), hashes = listOf(s.hash),
             exports = listOfNotNull(s.transcriptDigest.takeIf { it.isNotBlank() }))
         val scope = (s.importBinding ?: importBinding()).ifBlank { null }
-        val preferred = storage.preferences("chat.import").getString(importNameKey(currentGoogle()), null)
+        val preferred = importPreference()
         val displayName = preferred?.let { importedSelf(it, participantsOf(stored.messages)) }
         writeRecordJson(stored, waitForCloud, scope)
         checkImport(s)
@@ -1862,8 +1872,24 @@ internal class Library(
     private fun relatedCandidates(staged: Snapshot): List<IdentityCandidate> =
         records().mapNotNull { evaluate(it, staged)?.first }
 
+    fun preferenceKey() = importNameKey(currentGoogle() ?: importBinding().takeIf(String::isNotEmpty)?.let { "telegram/$it" })
+
+    private fun importPreference(): String? {
+        val prefs = storage.preferences("chat.import")
+        val key = preferenceKey()
+        if (prefs.contains(key)) return prefs.getString(key, null)
+        // Upgrade older libraries only if all visible choices agree.
+        val prior = records().mapNotNull { selfStore.getString(it.conversationId, null)?.takeIf(String::isNotBlank) }
+            .distinctBy { it.trim().lowercase(java.util.Locale.ROOT) }.singleOrNull()
+        if (prior != null && key == preferenceKey() && !prefs.contains(key)) prefs.edit().putString(key, prior).apply()
+        return prefs.getString(key, null)
+    }
+
     fun setSelfName(conversationId: String, name: String?) {
         // An explicit reset is stored as an empty value so a legacy title key cannot resurrect it.
+        val prefs = storage.preferences("chat.import")
+        val key = preferenceKey()
+        if (!name.isNullOrBlank() && !prefs.contains(key)) prefs.edit().putString(key, name.trim()).apply()
         selfStore.edit().putString(conversationId, name?.trim().orEmpty()).apply()
     }
 
@@ -1893,7 +1919,9 @@ internal class Library(
             if (claimable) edits.putString(conversationId, legacy)
             edits.apply()
         }
-        return resolveSelfName(conversationId, stored, legacy, participants, owners)
+        val resolved = resolveSelfName(conversationId, stored, legacy, participants, owners)
+        if (stored !is StoredName.Absent || resolved != null || legacy != null) return resolved
+        return importedSelf(importPreference(), participants)
     }
 
     private fun safeBaseName(path: String, fallback: File): String {

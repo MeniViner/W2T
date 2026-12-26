@@ -19,10 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 
 @Composable
-internal fun ChatPreferences() {
+internal fun ChatPreferences(vm: ChatSession) {
     val prefs = LocalContext.current.getSharedPreferences("chat.import",0)
     val media = LocalContext.current.getSharedPreferences("media-sync", 0)
-    val nameKey = importNameKey(media.getString(w2t.firebase.GOOGLE_OWNER, null))
+    val nameKey = vm.library.preferenceKey()
     var preferred by remember(nameKey) { mutableStateOf(prefs.getString(nameKey, "").orEmpty()) }
     var editName by remember(nameKey) { mutableStateOf(false) }
     if (editName) {
@@ -34,7 +34,7 @@ internal fun ChatPreferences() {
             }, confirmButton = {
                 TextButton({
                     preferred = draft.trim()
-                    prefs.edit().putString(nameKey, preferred.ifEmpty { null }).apply()
+                    prefs.edit().putString(nameKey, preferred).apply()
                     editName = false
                 }) { Text(tr(R.string.v5_apply)) }
             }, dismissButton = { TextButton({ editName = false }) { Text(tr(R.string.w_cancel)) } })
@@ -71,6 +71,7 @@ internal fun ChatPreferences() {
         }
         add { SettingsClickRow(tr(R.string.w_zone), { picker = true }, zone ?: system, icon = Icons.Rounded.Schedule) }
     }
+    StorageControls(vm)
     if (picker) {
         var q by remember { mutableStateOf("") }
         val zones = remember { ZoneId.getAvailableZoneIds().sorted() }
@@ -126,16 +127,20 @@ internal fun ChatAbout() {
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Image(icon, null, Modifier.size(56.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text("W2T", style = MaterialTheme.typography.titleLarge)
-            Text("\u2066$version\u2069", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.primaryContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Image(icon, null, Modifier.size(56.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("W2T", style = MaterialTheme.typography.titleLarge)
+                Text("\u2066$version\u2069", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
-    SettingsGroup {
+    SettingsGroup(tr(R.string.up_group)) {
+        if (com.drdisagree.teledrive.BuildConfig.APPLICATION_ID == "com.menis10tec.w2t") add { UpdateRow() }
         add { SettingsClickRow(tr(R.string.a_updates), { visit(AboutLink.RELEASES) }, icon = Icons.Rounded.Update) }
     }
     SettingsGroup(tr(R.string.rc_privacy)) {
@@ -144,8 +149,8 @@ internal fun ChatAbout() {
             tr(R.string.a_policy), icon = Icons.Rounded.PrivacyTip) }
     }
     SettingsGroup(tr(R.string.a_licenses)) {
-        add { SettingsClickRow(tr(R.string.rc_credits), { visit(AboutLink.TELEDRIVE) }, icon = Icons.Rounded.Source) }
-        add { SettingsClickRow(tr(R.string.v5_licenses), { licenses = true }, icon = Icons.Rounded.Article) }
+        add { SettingsClickRow("TeleDrive", { visit(AboutLink.TELEDRIVE) }, tr(R.string.rc_credits), icon = Icons.Rounded.Source) }
+        add { SettingsClickRow(tr(R.string.v5_licenses), { licenses = true }, "Apache 2.0 · Heebo", icon = Icons.Rounded.Article) }
     }
     if (licenses) com.drdisagree.teledrive.presentation.SlidePage({ licenses = false }) {
         Surface(Modifier.fillMaxSize()) {

@@ -184,7 +184,7 @@ internal class CloudSession(private val app: Application) : AndroidViewModel(app
         val binding = coordinator?.scope ?: prefs.getString("binding", null)
         val text = Library.googleReceipt(prefs, id)
         return when {
-            text == "text" -> R.string.backup_ready
+            text == "text" -> R.string.st_synced
             text == "media" && drive == null && !busy -> R.string.google_media_saved
             drive == null && google.syncing && prefs.contains("google-owner/$id") -> R.string.backup_syncing
             binding != null && Library.archiveBlocked(prefs, binding, id) -> R.string.cloud_drive_recovery_partial

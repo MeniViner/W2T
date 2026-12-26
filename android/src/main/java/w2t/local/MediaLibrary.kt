@@ -31,6 +31,7 @@ import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected as chosen
 import com.drdisagree.teledrive.presentation.gallery.components.DayHeaderRow
@@ -73,7 +74,7 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
                             }, null, Modifier.size(18.dp), tint = colors.primary)
                             Text(tr(if (online) R.string.f_cloud else R.string.f_local), style = MaterialTheme.typography.labelLarge)
                         }
-                        Text(size?.let { sizeText(context, it) } ?: "—", style = MaterialTheme.typography.titleMedium)
+                        Text(size?.let { sizeText(context, it) } ?: "—", style = MaterialTheme.typography.headlineSmall)
                         Text(when (count) {
                             null -> tr(if (connected) R.string.f_offline else R.string.f_unknown)
                             1 -> tr(R.string.f_one)
@@ -82,6 +83,18 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
                     }
                 }
                 if (data.byType.isNotEmpty()) Icon(Icons.Rounded.ExpandMore, detailsLabel, tint = colors.primary)
+            }
+            if (data.localBytes > 0) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    data.segments(listOf(colors.primary, colors.secondary, colors.tertiary, colors.outline)).forEach { (fraction, color) ->
+                        Spacer(Modifier.weight(fraction).height(8.dp).background(color, MaterialTheme.shapes.small))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.st_usage, data.local.size, sizeText(context, data.localBytes)),
+                        Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text(detailsLabel, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                }
             }
             if (data.stale) Text(tr(R.string.rc_files_stale), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
@@ -165,6 +178,22 @@ internal fun MediaLibrary(
                 val snapshot = kotlinx.coroutines.withTimeoutOrNull(30_000L) { cloud.inventory(drive) }
                     ?: throw java.io.IOException("Inventory unavailable")
                 data = withContext(Dispatchers.IO) { catalog(vm.app, vm.library, emptyList(), snapshot, chatsOnly = true) }
+                // An explicitly selected soft limit affects only recoverable cache files.
+                val prefs = vm.app.getSharedPreferences("chat.import", 0)
+                if (prefs.contains("imageLimit")) {
+                    val candidates = withContext(Dispatchers.IO) {
+                        val root = java.io.File(vm.app.cacheDir, "chat-media")
+                        overBudget(data.rows.eligibleCopies().filter { it.target.startsWith(root) }, imageCacheLimit(vm.app))
+                    }
+                    for (row in candidates) {
+                        cloud.verifyBackup(drive, checkNotNull(row.backup))
+                        check(drive === cloud.bound)
+                        withContext(Dispatchers.IO) { vm.library.evictVerified(row) }
+                    }
+                    if (candidates.isNotEmpty()) data = withContext(Dispatchers.IO) {
+                        catalog(vm.app, vm.library, emptyList(), snapshot, chatsOnly = true)
+                    }
+                }
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { error = R.string.f_remote_error }
@@ -178,7 +207,7 @@ internal fun MediaLibrary(
     val folder = records.firstOrNull { it.conversationId == folderId }
     var allFiles by rememberSaveable { mutableStateOf(false) }
     val atRoot = folderId == null && !searching && !allFiles && !trash
-    val trashed = remember(vm.trashed, drive) { vm.trashed.filter(vm.library::isInVisibleTrash) }
+    val trashed = remember(vm.trashed, drive) { vm.trashed.filter(vm.library::showInTrash) }
     val available = remember(data, records) {
         val ids = records.mapTo(mutableSetOf()) { it.conversationId }
         data.rows.filter { it.chat?.conversationId in ids }
@@ -304,7 +333,7 @@ internal fun MediaLibrary(
                 Box {
                     IconButton(onClick = { menu = "selection" }) { Icon(Icons.Rounded.MoreVert, tr(R.string.f_more)) }
                     GlassDropdownMenu(menu == "selection", { menu = "" }) {
-                        DropdownMenuItem(text = { Text(tr(R.string.rc_save)) }, enabled = canExport,
+                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Save, null) }, text = { Text(tr(R.string.rc_save)) }, enabled = canExport,
                             onClick = {
                                 menu = ""
                                 val id = selection.map { it.chat?.conversationId }.distinct().singleOrNull()
@@ -319,16 +348,16 @@ internal fun MediaLibrary(
                                 }
                             })
                         val remote = selection.filter { !it.local && it.backup != null }
-                        if (remote.isNotEmpty()) DropdownMenuItem(text = { Text(tr(R.string.f_download)) },
+                        if (remote.isNotEmpty()) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Download, null) }, text = { Text(tr(R.string.f_download)) },
                             enabled = unlocked, onClick = {
                                 menu = ""
                                 action { for (row in remote) { check(drive === cloud.bound); vm.archival(row) } }
                             })
-                        if (selection.size == 1 && selection.single().message != null && selection.single().chat?.let(vm.library::isVisible) == true) DropdownMenuItem(text = { Text(tr(R.string.f_jump_to_message)) },
+                        if (selection.size == 1 && selection.single().message != null && selection.single().chat?.let(vm.library::isVisible) == true) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.ChatBubbleOutline, null) }, text = { Text(tr(R.string.f_jump_to_message)) },
                             onClick = { menu = ""; jumpToMessage(selection.single()) })
-                        if (local.isNotEmpty()) DropdownMenuItem(text = { Text(tr(R.string.rc_files_free)) },
+                        if (local.isNotEmpty()) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.CleaningServices, null) }, text = { Text(tr(R.string.rc_files_free)) },
                             enabled = unlocked, onClick = { menu = ""; deletion = "local" })
-                        DropdownMenuItem(text = { Text(tr(R.string.w_filters_sort)) }, onClick = { menu = "filter" })
+                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Tune, null) }, text = { Text(tr(R.string.w_filters_sort)) }, onClick = { menu = "filter" })
                     }
                 }
             } else if (!trash) {
@@ -357,7 +386,7 @@ internal fun MediaLibrary(
                                 Ordering.entries.filterNot {
                                     atRoot && it == Ordering.TYPE || gallery && it !in listOf(Ordering.NEWEST, Ordering.OLDEST)
                                 }.forEach { option ->
-                                    DropdownMenuItem(text = { Text(tr(orders[option.ordinal])) }, onClick = { draftOrder = option },
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Sort, null) }, text = { Text(tr(orders[option.ordinal])) }, onClick = { draftOrder = option },
                                         trailingIcon = { if (option == draftOrder) Icon(Icons.Rounded.Check, null) })
                                 }
                                 HorizontalDivider()
@@ -365,37 +394,37 @@ internal fun MediaLibrary(
                                     DropdownMenuItem(text = { Text(tr(R.string.rc_files_chat)) },
                                         onClick = { pickFolder = !pickFolder }, leadingIcon = { Icon(Icons.Rounded.Folder, null) })
                                     if (pickFolder) {
-                                        DropdownMenuItem(text = { Text(tr(R.string.f_all_files)) }, onClick = { draftFolder = null })
+                                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) }, text = { Text(tr(R.string.f_all_files)) }, onClick = { draftFolder = null })
                                         sortedRecords.forEach { record ->
-                                            DropdownMenuItem(text = { Text(record.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Folder, null) }, text = { Text(record.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                                 onClick = { draftFolder = record.conversationId },
                                                 trailingIcon = { if (draftFolder == record.conversationId) Icon(Icons.Rounded.Check, null) })
                                         }
                                     }
                                 }
                                 if (!gallery) Group.entries.filter { it != Group.GALLERY }.forEach { type ->
-                                    DropdownMenuItem(text = { Text(tr(groups[type.ordinal])) }, onClick = { draftGroup = type },
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Category, null) }, text = { Text(tr(groups[type.ordinal])) }, onClick = { draftGroup = type },
                                         trailingIcon = { if (type == draftGroup) Icon(Icons.Rounded.Check, null) })
                                 }
                                 HorizontalDivider()
                                 Location.entries.filterNot { it == Location.SECURE }.forEach { option ->
-                                    DropdownMenuItem(text={Text(tr(locations[option.ordinal]))},onClick={draftLocation=option},
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Cloud, null) }, text={Text(tr(locations[option.ordinal]))},onClick={draftLocation=option},
                                         enabled=option==Location.ALL || data.remote!=null,
                                         trailingIcon={if (option == draftLocation) Icon(Icons.Rounded.Check,null)})
                                 }
                                 HorizontalDivider()
                                 FileProtection.entries.forEach { option ->
-                                    DropdownMenuItem(text = { Text(tr(protectionNames[option.ordinal])) },
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Lock, null) }, text = { Text(tr(protectionNames[option.ordinal])) },
                                         enabled = option == FileProtection.ALL || data.remote != null,
                                         onClick = { draftProtection = option },
                                         trailingIcon = { if (option == draftProtection) Icon(Icons.Rounded.Check, null) })
                                 }
                                 HorizontalDivider()
-                                DropdownMenuItem(text = { Text(tr(R.string.w_folder_open)) }, onClick = {
+                                DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) }, text = { Text(tr(R.string.w_folder_open)) }, onClick = {
                                     menu = ""
                                     if (!context.openSavedFolder(folderId)) error = R.string.f_action_failed
                                 })
-                                DropdownMenuItem(text={Text(tr(R.string.f_refresh))},enabled=!loading,onClick={menu="";error=0;reload++})
+                                DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Refresh, null) }, text={Text(tr(R.string.f_refresh))},enabled=!loading,onClick={menu="";error=0;reload++})
                             }
                             FilterButtons({
                                 if (!gallery) draftGroup = Group.ALL
@@ -456,6 +485,7 @@ internal fun MediaLibrary(
             LazyVerticalGrid(columns = when {
                 trash || !grid -> GridCells.Fixed(1)
                 gallery -> GridCells.Adaptive(96.dp)
+                atRoot -> GridCells.Adaptive(148.dp)
                 else -> GridCells.Adaptive(112.dp)
             }, state = list, modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = if (close == null) LocalBottomBarInset.current else 0.dp),
@@ -480,7 +510,14 @@ internal fun MediaLibrary(
                                     Spacer(Modifier.width(8.dp))
                                     Text(tr(R.string.f_all_files))
                                 } else if (records.isEmpty()) Text(tr(R.string.f_empty), Modifier.padding(vertical = 16.dp))
-                                TextButton(onClick = { trash = true }) { Text(tr(R.string.w_chat_trash)) }
+                                TextButton(onClick = { trash = true }) {
+                                    Icon(Icons.Rounded.DeleteOutline, null)
+                                    Text(tr(R.string.w_chat_trash))
+                                }
+                            }
+                            if (records.isNotEmpty()) {
+                                Text(tr(R.string.st_chats), style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                             }
                         }
                     }
@@ -494,7 +531,7 @@ internal fun MediaLibrary(
                         if (grid) FolderGridItem(DriveFolder(record.conversationId, null, record.title,
                             isHidden = false, isArchived = false, isFavorite = false, trashedAt = null,
                             createdAt = record.created, modifiedAt = record.created, fileCount = count),
-                            onClick = openFolder, onLongClick = openFolder, details = details)
+                            onClick = openFolder, onLongClick = openFolder, details = details, compact = true)
                         else ListItem(headlineContent = { Text(record.title) },
                             supportingContent = { Text(details) },
                             leadingContent = { Icon(Icons.Rounded.Folder, null) },
@@ -592,10 +629,10 @@ internal fun MediaLibrary(
                                             if (selected.isEmpty()) Box {
                                                 IconButton(onClick={menu=row.id}) { Icon(Icons.Rounded.MoreVert,tr(R.string.f_more)) }
                                                 GlassDropdownMenu(menu==row.id,{menu=""}) {
-                                                    DropdownMenuItem(text={Text(tr(R.string.f_select))},onClick={menu="";toggle(row)})
-                                                    if (row.message != null && row.chat?.let(vm.library::isVisible) == true) DropdownMenuItem(text = { Text(tr(R.string.f_jump_to_message)) },
+                                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.CheckCircle, null) }, text={Text(tr(R.string.f_select))},onClick={menu="";toggle(row)})
+                                                    if (row.message != null && row.chat?.let(vm.library::isVisible) == true) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.ChatBubbleOutline, null) }, text = { Text(tr(R.string.f_jump_to_message)) },
                                                         onClick = { menu = ""; jumpToMessage(row) })
-                                                    if (row.reclaimableBytes > 0) DropdownMenuItem(
+                                                    if (row.reclaimableBytes > 0) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.CleaningServices, null) },
                                                         text = { Text(tr(R.string.rc_files_free)) }, enabled = unlocked,
                                                         onClick = { menu = ""; selected = setOf(row.id); deletion = "local" })
                                                 }

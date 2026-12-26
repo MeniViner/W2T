@@ -105,9 +105,12 @@ class Rc2IntegratedGalleryRouteTest {
         await(state)
         ui.onNode(state).performClick()
         // March and August captions continue their attachment lines.
-        val summary = ui.activity.getString(R.string.f_source_count, 2 + 75 + 75, 1)
+        val summary = text(R.string.w_messages) + " · " + (2 + 75 + 75)
+        val attachments = ui.activity.getString(R.string.cp_files, 1)
         await(hasText(summary))
         ui.onNodeWithText(summary).assertIsDisplayed()
+        ui.onNodeWithText(attachments).assertIsDisplayed()
+        ui.onNodeWithText(text(R.string.st_backup)).assertIsDisplayed()
         ui.onNodeWithText(text(R.string.f_account)).assertIsEnabled()
         ui.onNodeWithText(text(R.string.w_done)).performClick()
         ui.waitForIdle()

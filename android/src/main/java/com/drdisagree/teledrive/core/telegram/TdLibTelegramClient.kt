@@ -262,7 +262,7 @@ class TdLibTelegramClient(
     private val photoRequests = Mutex()
     private var photosAfter = 0L
 
-    internal suspend fun contactPhotos(owner: Long, query: String, current: () -> Boolean): PhotoResult =
+    internal suspend fun contactPhotos(owner: Long, queries: List<String>, current: () -> Boolean): PhotoResult =
         photoRequests.withLock {
             val generation = driveGeneration()
             val session = checkNotNull(client)
@@ -275,15 +275,36 @@ class TdLibTelegramClient(
             }
             if (System.currentTimeMillis() < photosAfter) return@withLock PhotoResult.Wait
             val directory = object : ContactDirectory {
-                override suspend fun search(query: String): List<Long> =
-                    read(TdApi.SearchContacts(query, CONTACT_LIMIT)).userIds.take(CONTACT_LIMIT)
+                private var resolved: Pair<Long, String>? = null
+                override suspend fun search(query: String): List<Long> {
+                    val ids = linkedSetOf<Long>()
+                    resolved = null
+                    internationalPhone(query)?.let { phone ->
+                        try {
+                            val user = read(TdApi.SearchUserByPhoneNumber("+$phone", false))
+                            resolved = user.id to query
+                            ids.add(user.id)
+                        } catch (error: TelegramException) {
+                            if (error.isRateLimit) throw error
+                        }
+                    }
+                    ids.addAll(read(TdApi.SearchContacts(query, CONTACT_LIMIT)).userIds.toList())
+                    if (ids.size < CONTACT_LIMIT) {
+                        for (chat in read(TdApi.SearchChats(query, CONTACT_LIMIT)).chatIds) {
+                            val peer = read(TdApi.GetChat(chat)).type as? TdApi.ChatTypePrivate ?: continue
+                            ids.add(peer.userId)
+                            if (ids.size >= CONTACT_LIMIT) break
+                        }
+                    }
+                    return ids.toList()
+                }
 
                 override suspend fun contact(id: Long): Contact? {
                     val user = read(TdApi.GetUser(id))
-                    if (user.id != id || !user.isContact || !user.haveAccess ||
+                    if (user.id != id || !user.haveAccess ||
                         user.type !is TdApi.UserTypeRegular || user.isSupport) return null
                     val name = listOf(user.firstName, user.lastName).joinToString(" ").trim()
-                    return Contact(name, user.usernames?.activeUsernames?.firstOrNull(), user.phoneNumber) {
+                    return Contact(name, user.usernames?.activeUsernames?.firstOrNull(), user.phoneNumber, resolved?.takeIf { it.first == id }?.second) {
                         val photo = user.profilePhoto
                         val small = photo?.small
                         val limit = PHOTO_BYTES.toLong()
@@ -319,7 +340,16 @@ class TdLibTelegramClient(
                 }
             }
             try {
-                PhotoLookup(owner, ::active, directory).find(query)
+                val lookup = PhotoLookup(owner, ::active, directory)
+                var result: PhotoResult = PhotoResult.NoMatch
+                for (query in queries) {
+                    when (val found = lookup.find(query)) {
+                        PhotoResult.NoMatch -> Unit
+                        PhotoResult.NoPhoto -> result = found
+                        else -> return@withLock found
+                    }
+                }
+                result
             } catch (failure: TelegramException) {
                 if (!failure.isRateLimit) throw failure
                 photosAfter = System.currentTimeMillis() + ((failure.retryAfterSeconds ?: 60).toLong() + 1) * 1000

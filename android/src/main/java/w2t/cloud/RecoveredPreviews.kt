@@ -43,11 +43,22 @@ internal class PreviewPool(
     private val locks = Array(32) { Mutex() }
     private val cache = LinkedHashMap<String, ByteArray>(64, 0.75f, true)
     private var stored = 0
+    val size: Int get() = synchronized(cache) { stored }
+    private var generation = 0L
+
+    fun clear() = synchronized(cache) {
+        cache.clear()
+        stored = 0
+        generation += 1
+    }
     @Volatile private var resumeAt = 0L
 
     suspend fun load(digest: String, fetch: suspend () -> ByteArray?): ByteArray? =
         locks[digest.hashCode() and 31].withLock {
-            synchronized(cache) { cache[digest] }?.let { return@withLock it }
+            val started = synchronized(cache) {
+                cache[digest]?.let { return@withLock it }
+                generation
+            }
             slots.withPermit {
                 if (clock() < resumeAt) return@withPermit null
                 val data = try {
@@ -61,6 +72,7 @@ internal class PreviewPool(
                 currentCoroutineContext().ensureActive()
                 if (data.size !in 1..minOf(DocumentThumbnail.MAX_BYTES, maxBytes)) return@withPermit null
                 synchronized(cache) {
+                    if (generation != started) return@withPermit data
                     while (cache.size >= 64 || stored + data.size > maxBytes) {
                         stored -= checkNotNull(cache.remove(cache.keys.first())).size
                     }
@@ -73,6 +85,9 @@ internal class PreviewPool(
 }
 
 private val generations = WeakHashMap<BoundDrive, PreviewPool>()
+
+internal fun cachedPreviews(drive: BoundDrive?): PreviewPool? =
+    synchronized(generations) { generations[drive] }
 
 /** Called only in composed Reader/Files cells. Re-keying also drops the old Compose value immediately. */
 @Composable

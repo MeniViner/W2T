@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.R
 import com.drdisagree.teledrive.core.telegram.PHOTO_BYTES
 import com.drdisagree.teledrive.core.telegram.PhotoResult
-import com.drdisagree.teledrive.core.telegram.contactQuery
+import com.drdisagree.teledrive.core.telegram.contactQueries
+import com.drdisagree.teledrive.core.telegram.normalizedContact
 import com.drdisagree.teledrive.presentation.settings.SettingsClickRow
 import com.drdisagree.teledrive.presentation.settings.SettingsGroup
 import java.io.File
@@ -34,7 +35,7 @@ import w2t.local.conversationInitial
 private class Photos(
     val store: ApprovedPhotos,
     val active: () -> Boolean,
-    val find: suspend (String) -> PhotoResult
+    val find: suspend (List<String>) -> PhotoResult
 ) {
     val revisions = mutableStateMapOf<String, Int>()
 }
@@ -93,13 +94,14 @@ internal fun ConversationAvatar(id: String, title: String, modifier: Modifier = 
 }
 
 @Composable
-internal fun ConversationPhotoActions(id: String, title: String, participants: Collection<String>) {
+internal fun ConversationPhotoActions(id: String, title: String, participants: Collection<String>, self: String?) {
     val photos = LocalPhotos.current
-    val query = remember(title, participants) { contactQuery(title, participants) }
+    val query = remember(title, participants, self) { contactQueries(title, participants, self).ifEmpty { null } }
     val hasPhoto = approved(id, photos) != null
     if (query == null && !hasPhoto) return
     key(id, photos, query) {
         var result by remember { mutableStateOf<PhotoResult?>(null) }
+        var manual by remember { mutableStateOf("") }
         var job by remember { mutableStateOf<Job?>(null) }
         val scope = rememberCoroutineScope()
         fun act(action: suspend (Photos) -> PhotoResult?) {
@@ -134,6 +136,17 @@ internal fun ConversationPhotoActions(id: String, title: String, participants: C
             }
         }
         if (job != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        if (result == PhotoResult.NoMatch || result == PhotoResult.NoPhoto) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(manual, { if (it.length <= 128) manual = it }, singleLine = true,
+                    modifier = Modifier.weight(1f), label = { Text(tr(R.string.st_contact)) })
+                val term = normalizedContact(manual)
+                IconButton(onClick = { act { it.find(listOf(term)) } },
+                    enabled = term.isNotBlank() && !term.any(Char::isISOControl) && term != self?.let(::normalizedContact)) {
+                    Icon(Icons.Rounded.Search, tr(R.string.details_find))
+                }
+            }
+        }
         when (val options = result) {
             is PhotoResult.Options -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Text(tr(R.string.details_confirm), style = MaterialTheme.typography.titleMedium)

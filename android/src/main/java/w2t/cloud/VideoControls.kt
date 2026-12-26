@@ -5,8 +5,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -97,7 +96,15 @@ internal fun BoxScope.VideoOverlay(
                 GlassDropdownMenu(actions.expanded, { actions.expanded = false }) {
                     CompositionLocalProvider(LocalLayoutDirection provides direction) {
                         @Composable fun option(label: Int, action: (() -> Unit)?) {
+                            val icon = when (label) {
+                                R.string.rc_save -> Icons.Rounded.Download
+                                R.string.v5_gallery -> Icons.Rounded.Collections
+                                R.string.f_jump_to_message -> Icons.Rounded.ChatBubbleOutline
+                                R.string.w_attachment_share -> Icons.Rounded.Share
+                                else -> Icons.Rounded.Info
+                            }
                             DropdownMenuItem(text = { Text(tr(label)) }, enabled = action != null,
+                                leadingIcon = { Icon(icon, null) },
                                 onClick = { actions.expanded = false; action?.invoke() })
                         }
                         option(R.string.rc_save, save)

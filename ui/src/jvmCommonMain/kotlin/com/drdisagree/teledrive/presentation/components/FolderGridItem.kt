@@ -44,7 +44,8 @@ fun FolderGridItem(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     checked: Boolean = selected,
-    details: String? = null
+    details: String? = null,
+    compact: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -63,10 +64,10 @@ fun FolderGridItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
-            contentAlignment = Alignment.Center
+                .aspectRatio(if (compact) 3.6f else 1f),
+            contentAlignment = if (compact) Alignment.CenterStart else Alignment.Center
         ) {
-            FolderGlyph(icon = folder.icon, modifier = Modifier.size(48.dp))
+            FolderGlyph(icon = folder.icon, modifier = if (compact) Modifier.padding(start = 10.dp).size(32.dp) else Modifier.size(48.dp))
             if (checked) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,

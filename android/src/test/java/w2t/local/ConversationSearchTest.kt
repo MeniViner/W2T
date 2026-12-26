@@ -122,6 +122,7 @@ class ConversationSearchTest {
 
     @Test fun retryBelongsOnlyToExceptionsAndNetworkWaitHasNoRepeatAction() {
         assertEquals(BackupRemedy.NONE, backupRemedy(R.string.backup_ready, true, false))
+        assertEquals(BackupRemedy.NONE, backupRemedy(R.string.st_synced, false, false))
         assertEquals(BackupRemedy.NONE, backupRemedy(R.string.backup_waiting, true, true))
         assertEquals(BackupRemedy.ACCOUNT, backupRemedy(R.string.backup_waiting, false, false))
         assertEquals(BackupRemedy.RETRY_CHAT, backupRemedy(R.string.rc2_readback_limited, true, false))

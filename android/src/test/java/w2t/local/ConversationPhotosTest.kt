@@ -58,6 +58,15 @@ class ConversationPhotosTest {
         assertEquals(0, contacts.operations.count { !it.startsWith("find/") && !it.startsWith("contact/") })
     }
 
+    @Test fun aliasAndTelephoneAreBothSearched() = runBlocking {
+        val queries = contactQueries("Dana", listOf("Me", "050-000-0000"), "Me")
+        assertEquals(listOf("0500000000", "dana"), queries)
+        assertEquals(listOf("dana ♥", "dana", "friend"), contactQueries("Friend", listOf("You", "Dana ♥"), null))
+        assertTrue(contactQueries("Team", listOf("Me", "Alex", "Pat"), "Me").isEmpty())
+        val directory = Directory(mapOf(2L to Contact("Different", null, "+972500000000") { byteArrayOf(1) }))
+        assertTrue(PhotoLookup(1, { true }, directory).find(queries.first()) is PhotoResult.Options)
+    }
+
     @Test fun ignoreGroupAmbiguousAndUnrelatedPhotos() {
         assertNull(contactQuery("Family", listOf("Dana", "Eli", "Family")))
         assertNull(contactQuery("Family", listOf("Dana", "Eli")))

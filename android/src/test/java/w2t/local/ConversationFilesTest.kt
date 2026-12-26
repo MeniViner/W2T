@@ -29,6 +29,23 @@ class ConversationFilesTest {
             snapshot.media.mapIndexed { i, file -> i to file }, mapOf(digest to photo), true
         ) { error("fileLinks not persisted") }
 
+    @Test fun budgetOnlyEvictsExcessVerifiedCacheOncePerPhysicalFile() {
+        val first = rows().first().copy(local = true, reclaimableBytes = 80L, backup = photo)
+        val unverified = first.copy(backup = null, target = File(root, "unsafe.jpg"))
+        val pinned = first.copy(reclaimableBytes = 0L, target = File(root, "pin.jpg"))
+        val eligible = listOf(first, first, unverified, pinned).eligibleCopies()
+        assertTrue(overBudget(eligible, 80L).isEmpty())
+        assertEquals(listOf(first), overBudget(eligible, 79L))
+    }
+
+    @Test fun previewRequiresAnAttachmentEvenIfTheTextEndsWithAFileExtension() {
+        val plain = ChatMessage("Dana", "Please read report.pdf", "10:00", march, null)
+        val meta = chat.copy(messages = listOf(plain)).metadata()
+        assertFalse(meta.getBoolean("snippetAttachment"))
+        assertEquals(plain.text, meta.getString("snippet"))
+        assertTrue(chat.metadata().getBoolean("snippetAttachment"))
+    }
+
     @Test fun repeatedDatesAndEqualBytesStayIndependentlySelectable() {
         val items = rows()
         assertEquals(listOf(0, 2, 3), items.map { it.message })

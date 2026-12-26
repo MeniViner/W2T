@@ -110,14 +110,14 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         cloud.status, cloud.busy, cloud.failedMedia) {
         val matches = visibleRecords.filter { record ->
             (query.isBlank() || result?.hits?.containsKey(record.conversationId) == true) &&
-                (!pendingOnly || cloud.backupStatus(record.conversationId) != R.string.backup_ready)
+                (!pendingOnly || cloud.backupStatus(record.conversationId) !in setOf(R.string.backup_ready, R.string.st_synced))
         }
         if (byName) matches.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
         else matches.sortedByDescending { it.meta.optLong("last", it.created) }
     }
     var showTrash by rememberSaveable { mutableStateOf(false) }
     val trash = remember(vm.trashed, cloud.revision) {
-        vm.trashed.filter(vm.library::isInVisibleTrash)
+        vm.trashed.filter(vm.library::showInTrash)
     }
     BackHandler(showTrash) { showTrash = false }
     val current = vm.current
@@ -151,11 +151,11 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         var pending by remember { mutableStateOf(pendingOnly) }
         GlassModalBottomSheet({ options = false }) {
             Text(tr(R.string.w_filters_sort), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-            DropdownMenuItem(text = { Text(tr(R.string.f_newest)) }, onClick = { name = false },
+            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Schedule, null) }, text = { Text(tr(R.string.f_newest)) }, onClick = { name = false },
                 trailingIcon = { if (!name) Icon(Icons.Rounded.Check, null) })
-            DropdownMenuItem(text = { Text(tr(R.string.f_name)) }, onClick = { name = true },
+            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.SortByAlpha, null) }, text = { Text(tr(R.string.f_name)) }, onClick = { name = true },
                 trailingIcon = { if (name) Icon(Icons.Rounded.Check, null) })
-            DropdownMenuItem(text = { Text(tr(R.string.w_pending_only)) }, onClick = { pending = !pending },
+            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.CloudOff, null) }, text = { Text(tr(R.string.w_pending_only)) }, onClick = { pending = !pending },
                 trailingIcon = { if (pending) Icon(Icons.Rounded.Check, null) })
             FilterButtons({ name = false; pending = false }) {
                 tick(byName != name || pendingOnly != pending)
@@ -206,11 +206,21 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                 TextButton(onClick = { vm.error = false }) { Text(tr(R.string.w_done)) }
             }
             if (vm.busy && vm.importing) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(tr(R.string.w_progress), Modifier.weight(1f))
-                    TextButton(onClick = { vm.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.FileOpen, null)
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(tr(R.string.st_import), style = MaterialTheme.typography.titleMedium)
+                                Text(tr(R.string.w_progress) + if (vm.progress > 0) " · " +
+                                    android.text.format.Formatter.formatShortFileSize(vm.app, vm.progress) else "",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { vm.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
+                        }
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                 }
-                LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             when {
                 batch != null && batch?.automatic != true -> {
@@ -305,7 +315,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                             },
                             supportingContent = {
                                 val snippet = r.meta.optString("snippet")
-                                val description = when (w2t.chat.mediaKind(snippet)) {
+                                val description = if (!r.meta.optBoolean("snippetAttachment")) null else when (w2t.chat.mediaKind(snippet)) {
                                     w2t.chat.MediaKind.PHOTO -> R.string.f_pictures
                                     w2t.chat.MediaKind.VIDEO -> R.string.f_videos
                                     w2t.chat.MediaKind.VOICE -> R.string.w_voice
@@ -443,7 +453,7 @@ private fun ComparisonColumn(
     heading: String, title: String, participants: List<String>,
     range: String, messages: Int, media: Int, modifier: Modifier = Modifier
 ) {
-    Column(modifier) {
+    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large).padding(10.dp)) {
         Text(heading, style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
         Text(isolateText(title), style = MaterialTheme.typography.titleMedium, maxLines = 2,
@@ -474,7 +484,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
     val staged = review.staged
     com.drdisagree.teledrive.presentation.components.glass.GlassAlertDialog(
         onDismissRequest = { vm.cancelReview() },
-        title = { Text(tr(R.string.identity_title)) },
+        title = { Text(tr(if (selected == null) R.string.v5_import else R.string.identity_title)) },
         confirmButton = {
             TextButton(
                 enabled = selected?.alignment != null && !vm.busy,
@@ -484,7 +494,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
         dismissButton = { TextButton(onClick = { vm.cancelReview() }) { Text(tr(R.string.w_cancel)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(tr(R.string.identity_body))
+                if (selected != null) Text(tr(R.string.identity_body))
                 if (review.candidates.size > 1) {
                     review.candidates.forEach { candidate ->
                         val chosen = candidate.record.conversationId == selected?.record?.conversationId

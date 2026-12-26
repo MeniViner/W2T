@@ -649,7 +649,7 @@
     <string name="settings_section_security_subtitle">App lock, encryption</string>
     <string name="settings_section_security_title">Security</string>
     <string name="settings_section_storage_subtitle">Cache, trash auto-clear</string>
-    <string name="settings_section_storage_title">Saving</string>
+    <string name="settings_section_storage_title">Saving and storage</string>
 
     <!-- Settings: account -->
     <string name="settings_files_stay_telegram_channel">Your files stay in the Telegram channel. This device drops its index, thumbnails and caches, and rebuilds them when you sign in again.</string>

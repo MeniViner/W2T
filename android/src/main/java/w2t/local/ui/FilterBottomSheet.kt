@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -118,7 +119,7 @@ fun FilterBottomSheet(
                             GlassDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                                 ChatSort.entries.forEach { order ->
                                     val active = filter.sort == order
-                                    DropdownMenuItem(
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Sort, null) },
                                         text = { Text(stringResource(sortLabel(order))) },
                                         modifier = Modifier.semantics { selected = active },
                                         trailingIcon = if (active) { { Icon(Icons.Rounded.Check, null) } } else null,

@@ -1,0 +1,28 @@
+<resources>
+    <string name="up_check">Check for updates</string>
+    <string name="up_hint">Download %1$s from GitHub. If Android asks, allow updates from W2T and tap again to install.</string>
+    <string name="up_failed">Update failed. Try again or open releases.</string>
+    <string name="up_install">Download and install</string>
+    <string name="up_current">You have the latest version</string>
+    <string name="up_group">App and updates</string>
+    <string name="st_space">Space</string>
+    <string name="st_folders">Keep folder structure</string>
+    <string name="st_hint">Organize downloads by chat. When off, save directly in W2T.</string>
+    <string name="st_clear">Clear cache</string>
+    <string name="st_thumbs">Clear thumbnails</string>
+    <string name="st_limit">Cache limit</string>
+    <string name="st_auto">Auto-clear trash</string>
+    <string name="st_month">After 30 days · retained media stays available</string>
+    <string name="st_check">Connect to verify backups</string>
+    <string name="st_free">Remove verified local copies (%1$s)? Offline files stay on this device.</string>
+    <string name="st_usage">%1$d files · %2$s on device</string>
+    <string name="st_backup">Current backup status</string>
+    <string name="st_files">Files</string>
+    <string name="st_import">Reading chat</string>
+    <string name="st_summary">%1$d messages · %2$d files</string>
+    <string name="st_chats">Chat folders</string>
+    <string name="st_restart">Excess verified cache is cleared when opening Files. The image cache limit applies after restart.</string>
+    <string name="st_hide">Hide expired chats</string>
+    <string name="st_contact">Telegram name or phone</string>
+    <string name="st_synced">Messages synced</string>
+</resources>

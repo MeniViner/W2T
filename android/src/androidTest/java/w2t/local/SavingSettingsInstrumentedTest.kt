@@ -24,20 +24,20 @@ class SavingSettingsInstrumentedTest {
         ui.waitUntil(10_000) { ui.onAllNodes(settings or downloads).fetchSemanticsNodes().isNotEmpty() }
         if (ui.onAllNodesWithText(app.getString(R.string.chat_downloads)).fetchSemanticsNodes().isNotEmpty()) return
         ui.onNode(settings).performClick()
-        ui.waitUntil(8_000) { ui.onAllNodesWithText("Saving").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("Saving").performClick()
+        ui.waitUntil(8_000) { ui.onAllNodesWithText("Saving and storage").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Saving and storage").performClick()
         ui.waitUntil(8_000) { ui.onAllNodesWithText(app.getString(R.string.w_type)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun switchesChangeOnceAndSurviveRecreation() {
         check(app.packageName in setOf("com.menis10tec.w2t.qa", "com.menis10tec.w2t.qa.cloud"))
         check(!sync.getBoolean("configured", false) && !sync.contains("binding"))
-        val keys = listOf("downloads", "type", "combineVisuals")
+        val keys = listOf("downloads", "type", "combineVisuals", "keepFolders")
         val saved = keys.associateWith { prefs.all[it] as? Boolean }
         val network = sync.all[w2t.cloud.UNMETERED] as? Boolean
         fun row(id: Int) = ui.onNodeWithText(app.getString(id))
         try {
-            check(prefs.edit().putBoolean("downloads", false).putBoolean("type", true)
+            check(prefs.edit().putBoolean("keepFolders", true).putBoolean("downloads", false).putBoolean("type", true)
                 .putBoolean("combineVisuals", true).commit())
             check(sync.edit().putBoolean(w2t.cloud.UNMETERED, false).commit())
             saving()
@@ -54,9 +54,14 @@ class SavingSettingsInstrumentedTest {
             assertEquals(true, prefs.getBoolean("downloads", false))
             assertEquals(true, prefs.getBoolean("type", false))
             assertEquals(false, prefs.getBoolean("combineVisuals", true))
+            row(R.string.st_folders).performScrollTo().assertIsOn().performClick().assertIsOff()
+            assertEquals(false, prefs.getBoolean("keepFolders", true))
+            row(R.string.st_auto).performScrollTo().assertIsDisplayed()
+            row(R.string.chat_downloads).performScrollTo()
             ui.activityRule.scenario.recreate()
             saving()
-            row(R.string.chat_downloads).assertIsOn()
+            row(R.string.st_folders).performScrollTo().assertIsOff()
+            row(R.string.chat_downloads).performScrollTo().assertIsOn()
             row(R.string.f_combine_visuals).assertIsOff()
             if (BuildConfig.CLOUD_ENABLED) row(R.string.backup_unmetered).assertIsOn()
         } finally {

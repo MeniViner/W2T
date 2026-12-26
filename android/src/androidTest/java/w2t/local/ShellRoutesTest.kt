@@ -26,9 +26,9 @@ class ShellRoutesTest {
 
     @Test fun savingIsASectionAndDeviceColorsAreAvailable() {
         tab("Settings")
-        visible("Saving")
+        visible("Saving and storage")
         ui.onNodeWithText("Source time zone").assertDoesNotExist()
-        ui.onNodeWithText("Saving").performClick()
+        ui.onNodeWithText("Saving and storage").performClick()
         visible("Source time zone")
         visible("Save media to Downloads")
         ui.onNodeWithContentDescription("Back").performClick()

@@ -1045,7 +1045,11 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                                 self = if (name == self) null else name
                                 vm.library.setSelfName(s.conversationId, self)
                                 close()
-                            }) { Text(name) }
+                            }) {
+                                RadioButton(selected = name == self, onClick = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(name)
+                            }
                         }
                     }
                 }

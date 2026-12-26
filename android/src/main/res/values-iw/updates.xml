@@ -1,0 +1,28 @@
+<resources>
+    <string name="up_check">בדיקת עדכונים</string>
+    <string name="up_hint">הורדה מ־GitHub בגודל %1$s. אם Android מבקש הרשאה להתקנה מ־W2T, יש לאשר וללחוץ שוב להתקנה.</string>
+    <string name="up_failed">העדכון נכשל. אפשר לנסות שוב או לפתוח את רשימת הגרסאות.</string>
+    <string name="up_install">הורדה והתקנה</string>
+    <string name="up_current">הגרסה המותקנת עדכנית</string>
+    <string name="up_group">אפליקציה ועדכונים</string>
+    <string name="st_space">שטח אחסון</string>
+    <string name="st_folders">שמירה על מבנה התיקיות</string>
+    <string name="st_hint">סידור ההורדות לפי שיחה. בכיבוי, הקבצים יישמרו ישירות בתיקיית W2T.</string>
+    <string name="st_clear">ניקוי המטמון</string>
+    <string name="st_thumbs">ניקוי תמונות ממוזערות</string>
+    <string name="st_limit">מגבלת המטמון</string>
+    <string name="st_auto">ניקוי אוטומטי של האשפה</string>
+    <string name="st_month">אחרי 30 יום · מדיה שסומנה לשמירה תישאר זמינה</string>
+    <string name="st_check">יש להתחבר כדי לאמת גיבויים</string>
+    <string name="st_free">לפנות עותקים מקומיים שאומתו בגיבוי (%1$s)? קבצים שנשמרו לשימוש לא מקוון יישארו במכשיר.</string>
+    <string name="st_usage">%1$d קבצים · %2$s במכשיר</string>
+    <string name="st_backup">מצב הגיבוי עכשיו</string>
+    <string name="st_files">קבצים</string>
+    <string name="st_import">קוראים את השיחה</string>
+    <string name="st_summary">%1$d הודעות · %2$d קבצים</string>
+    <string name="st_chats">תיקיות שיחה</string>
+    <string name="st_restart">בפתיחת קבצים יפונו עותקי מטמון עודפים שאומתו בגיבוי. המגבלה לתמונות תחול בהפעלה מחדש.</string>
+    <string name="st_hide">הסתרת שיחות שפג תוקפן</string>
+    <string name="st_contact">שם בטלגרם או מספר טלפון</string>
+    <string name="st_synced">ההודעות סונכרנו</string>
+</resources>

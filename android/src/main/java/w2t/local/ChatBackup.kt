@@ -21,7 +21,7 @@ internal enum class BackupRemedy { NONE, ACCOUNT, RETRY_CHAT, RECHECK_ARCHIVE }
 
 internal fun backupRemedy(state: Int, connected: Boolean, waitingForNetwork: Boolean): BackupRemedy =
     when {
-        state in setOf(R.string.backup_ready, R.string.w_connecting, R.string.rc2_preparing,
+        state in setOf(R.string.backup_ready, R.string.st_synced, R.string.w_connecting, R.string.rc2_preparing,
             R.string.rc2_uploading, R.string.rc2_verifying, R.string.w_queued) -> BackupRemedy.NONE
         !connected -> BackupRemedy.ACCOUNT
         waitingForNetwork -> BackupRemedy.NONE
@@ -42,7 +42,7 @@ internal fun ChatStatusAction(vm: ChatSession, record: Record, show: () -> Unit)
     val error = state in setOf(R.string.chat_upload_failed, R.string.rc2_readback_limited,
         R.string.cloud_drive_recovery_partial, R.string.cloud_drive_ambiguous, R.string.cloud_drive_denied)
     val icon = when (state) {
-        R.string.backup_ready -> Icons.Rounded.CloudDone
+        R.string.backup_ready, R.string.st_synced -> Icons.Rounded.CloudDone
         R.string.google_media_saved -> Icons.Rounded.CloudQueue
         R.string.rc2_preparing -> Icons.Rounded.HourglassTop
         R.string.rc2_uploading, R.string.backup_syncing -> Icons.Rounded.CloudUpload
@@ -57,7 +57,7 @@ internal fun ChatStatusAction(vm: ChatSession, record: Record, show: () -> Unit)
     }
     val color = when {
         error -> MaterialTheme.colorScheme.error
-        state == R.string.backup_ready || vm.cloud.currentUpload == record.conversationId ->
+        state == R.string.backup_ready || state == R.string.st_synced || vm.cloud.currentUpload == record.conversationId ->
             MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -122,21 +122,34 @@ internal fun ChatBackupDialog(vm: ChatSession, record: Record, dismiss: () -> Un
     }
     GlassAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(record.title) },
+        title = { Text(tr(R.string.st_backup)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(state), style = MaterialTheme.typography.titleMedium)
+                Text(record.title, style = MaterialTheme.typography.titleMedium)
+                @Composable fun statusRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(text, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                statusRow(if (state == R.string.backup_ready || state == R.string.st_synced) Icons.Rounded.CloudDone else Icons.Rounded.CloudQueue, tr(state))
                 val summary = detail?.getOrNull()
                 when {
                     detail == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     summary == null -> Text(tr(R.string.w_problem))
                     else -> {
-                        Text(tr(R.string.f_source_count, summary.messages, summary.files))
+                        val synced = Library.googleReceipt(vm.app.getSharedPreferences("media-sync", 0), id) != null
+                        statusRow(Icons.Rounded.ChatBubbleOutline, tr(R.string.w_messages) + " · " + summary.messages)
+                        if (synced && state != R.string.st_synced && state != R.string.google_media_saved)
+                            statusRow(Icons.Rounded.DoneAll, tr(R.string.st_synced))
+                        statusRow(Icons.Rounded.FolderOpen, tr(R.string.cp_files, summary.files))
                         if (state == R.string.backup_ready && summary.objects > 0)
-                            Text(tr(R.string.f_cloud_verified, summary.objects))
+                            statusRow(Icons.Rounded.Verified, tr(R.string.f_cloud_verified, summary.objects))
                         if (cloud.currentUpload == id && cloud.totalCount > 0)
                             Text(tr(R.string.backup_file_count, cloud.verifiedCount, cloud.totalCount))
-                        if (summary.omissions > 0) Text(tr(R.string.f_source_missing, summary.omissions))
+                        if (summary.omissions > 0) statusRow(Icons.Rounded.WarningAmber, tr(R.string.f_source_missing, summary.omissions))
                         if (summary.unlinked > 0) Text(tr(R.string.f_unlinked, summary.unlinked))
                         if (summary.ambiguous > 0) Text(tr(R.string.f_ambiguous, summary.ambiguous))
                         if (summary.excluded > 0) Text(tr(R.string.f_excluded, summary.excluded))

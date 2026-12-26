@@ -16,6 +16,12 @@ import okio.Path.Companion.toPath
 
 // Keep the upstream ThumbnailModel and let Coil downsample the local payload at the requested size.
 internal fun localImages(context: Context, files: FileRepository) = ImageLoader.Builder(context)
+    .diskCache {
+        coil3.disk.DiskCache.Builder()
+            .directory(java.io.File(context.cacheDir, "image_cache").absolutePath.toPath())
+            .maxSizeBytes(imageCacheLimit(context))
+            .build()
+    }
     .components {
         add(VideoFrameDecoder.Factory())
         add(Keyer<ThumbnailModel> { model, _ -> "device:" + model.fileId })
