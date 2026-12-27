@@ -142,6 +142,7 @@ internal fun ChatAbout() {
         }
     }
     SettingsGroup(tr(R.string.up_group)) {
+        if (releaseUpdates) add { UpdatePermissionRow() }
         if (com.drdisagree.teledrive.BuildConfig.APPLICATION_ID == "com.menis10tec.w2t") add { UpdateRow() }
         if (com.drdisagree.teledrive.BuildConfig.APPLICATION_ID != "com.menis10tec.w2t") add { SettingsClickRow(tr(R.string.a_updates), { visit(AboutLink.RELEASES) }, trailing = arrow, icon = Icons.Rounded.Update) }
     }

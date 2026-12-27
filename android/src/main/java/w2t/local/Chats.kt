@@ -292,6 +292,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     contentPadding = PaddingValues(bottom = 80.dp + 24.dp)) {
                     item {
                         Column {
+                            if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
                             if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {

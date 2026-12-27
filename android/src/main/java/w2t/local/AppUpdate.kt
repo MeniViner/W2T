@@ -8,13 +8,17 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource as tr
 import androidx.core.content.FileProvider
-import com.drdisagree.teledrive.BuildConfig
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.drdisagree.teledrive.R
 import com.drdisagree.teledrive.presentation.settings.SettingsClickRow
 import kotlinx.coroutines.*
@@ -28,12 +32,24 @@ internal data class Update(val version: String, val size: Long, val digest: Stri
     val url get() = "https://github.com/MeniViner/W2T/releases/download/v$version/W2T-android.apk"
 }
 
-internal fun availableUpdate(json: JSONObject, installed: String): Update? {
-    fun number(value: String): Long {
-        val parts = value.split('.')
-        require(parts.size == 3 && parts.all { it.length in 1..5 && it.all(Char::isDigit) })
-        return parts.fold(0L) { acc, s -> acc * 100000 + s.toLong() }
+private fun number(value: String): Long {
+    val parts = value.split('.')
+    require(parts.size == 3 && parts.all { it.length in 1..5 && it.all { c -> c in '0'..'9' } })
+    return parts.fold(0L) { acc, part -> acc * 100000 + part.toLong() }
+}
+
+internal fun validatedUpdate(version: String, installed: String, size: Long, digest: String): Update? {
+    if (number(version) <= number(installed)) return null
+    require(size in 1L..250_000_000 && digest.matches(Regex("[a-f0-9]{64}")))
+    return Update(version, size, digest)
+}
+
+internal fun latestRelease(installed: String): Update? =
+    fetch("https://api.github.com/repos/MeniViner/W2T/releases/latest") {
+        availableUpdate(JSONObject(it.bufferedReader().readText()), installed)
     }
+
+internal fun availableUpdate(json: JSONObject, installed: String): Update? {
     require(!json.optBoolean("draft") && !json.optBoolean("prerelease"))
     val version = json.getString("tag_name").removePrefix("v")
     if (number(version) <= number(installed)) return null
@@ -42,8 +58,8 @@ internal fun availableUpdate(json: JSONObject, installed: String): Update? {
         .single { it.getString("name") == "W2T-android.apk" }
     val size = apk.getLong("size")
     val digest = apk.getString("digest")
-    require(size in 1L..250_000_000 && digest.matches(Regex("sha256:[a-f0-9]{64}")))
-    return Update(version, size, digest.substringAfter(':'))
+    require(digest.startsWith("sha256:"))
+    return validatedUpdate(version, installed, size, digest.substringAfter(':'))
 }
 
 private fun <T> fetch(url: String, read: (java.io.InputStream) -> T): T {
@@ -97,50 +113,107 @@ private suspend fun download(context: Context, update: Update): File {
 
 @Composable
 internal fun UpdateRow() {
-    if (BuildConfig.APPLICATION_ID != "com.menis10tec.w2t") return
     val context = LocalContext.current
+    val updates = (context.applicationContext as OfflineApplication).updates
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableIntStateOf(0) }
-    var pending by remember { mutableStateOf<Update?>(null) }
-    fun runAction(block: suspend () -> Unit) {
+    SettingsClickRow(tr(R.string.up_check), {
         busy = true
         message = 0
         scope.launch {
-            try { block() }
-            catch (e: CancellationException) { throw e }
+            try {
+                if (updates.check(manual = true) == null) message = R.string.up_current
+            } catch (e: CancellationException) { throw e }
             catch (_: Exception) { message = R.string.up_failed }
             finally { busy = false }
         }
-    }
-    SettingsClickRow(tr(R.string.up_check), {
-        runAction {
-            pending = withContext(Dispatchers.IO) {
-                fetch("https://api.github.com/repos/MeniViner/W2T/releases/latest") {
-                    availableUpdate(JSONObject(it.bufferedReader().readText()), BuildConfig.VERSION_NAME)
-                }
-            }
-            if (pending == null) message = R.string.up_current
-        }
     }, if (message != 0) tr(message) else null, icon = Icons.Rounded.Update, enabled = !busy)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+}
+
+@Composable
+internal fun UpdatePermissionRow(suggestion: Boolean = false) {
+    val context = LocalContext.current
+    val updates = (context.applicationContext as OfflineApplication).updates
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("w2t-updates", 0) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("asked", false)) }
+    var enabled by remember { mutableStateOf(context.updateNotificationsEnabled()) }
+    LifecycleResumeEffect(context) {
+        enabled = context.updateNotificationsEnabled()
+        onPauseOrDispose {}
+    }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        enabled = context.updateNotificationsEnabled()
+        if (granted) scope.launch { updates.check() }
+    }
+    if (suggestion && (enabled || hidden || android.os.Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) return
+    SettingsClickRow(tr(R.string.up_channel), {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !prefs.getBoolean("asked", false)) {
+            prefs.edit().putBoolean("asked", true).apply()
+            hidden = true
+            request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            val channel = manager.areNotificationsEnabled() && manager.getNotificationChannel(UPDATE_CHANNEL) != null
+            context.startActivity(Intent(if (channel) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                else Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, UPDATE_CHANNEL)
+            })
+        }
+    }, tr(if (enabled) R.string.up_on else R.string.up_off), icon = Icons.Rounded.Update,
+        trailing = if (!suggestion) null else {
+            {
+                IconButton(onClick = {
+                    prefs.edit().putBoolean("asked", true).apply()
+                    hidden = true
+                }) { Icon(Icons.Rounded.Close, tr(R.string.up_later)) }
+            }
+        })
+}
+
+@Composable
+internal fun UpdatePrompt(updates: UpdateAlerts) {
+    val pending by updates.offer.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     pending?.let { update ->
-        AlertDialog(onDismissRequest = { pending = null }, title = { Text("W2T " + update.version) },
-            text = { Text(tr(R.string.up_hint, android.text.format.Formatter.formatFileSize(context, update.size))) },
-            dismissButton = { TextButton({ pending = null }) { Text(tr(R.string.w_cancel)) } },
+        var busy by remember(update) { mutableStateOf(false) }
+        var failed by remember(update) { mutableStateOf(false) }
+        fun close() { if (!busy) updates.dismiss(update) }
+        AlertDialog(onDismissRequest = ::close, title = { Text(tr(R.string.up_available, update.version)) },
+            text = {
+                Column {
+                    Text(tr(R.string.up_hint, android.text.format.Formatter.formatFileSize(context, update.size)))
+                    if (failed) Text(tr(R.string.up_failed), color = MaterialTheme.colorScheme.error)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
+            dismissButton = { TextButton(::close, enabled = !busy) { Text(tr(R.string.up_later)) } },
             confirmButton = { Button({
-                runAction {
-                    if (!context.packageManager.canRequestPackageInstalls()) {
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + context.packageName)))
-                    } else {
-                        pending = null
-                        val file = withContext(Dispatchers.IO) { download(context, update) }
-                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-                        context.startActivity(Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    }
+                busy = true
+                failed = false
+                scope.launch {
+                    try {
+                        if (!context.packageManager.canRequestPackageInstalls()) {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + context.packageName)))
+                        } else {
+                            val file = withContext(Dispatchers.IO) { download(context, update) }
+                            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                            context.startActivity(Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            updates.dismiss(update)
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { failed = true }
+                    finally { busy = false }
                 }
             }, enabled = !busy) { Text(tr(R.string.up_install)) } })
     }
