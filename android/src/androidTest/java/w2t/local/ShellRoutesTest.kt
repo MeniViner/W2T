@@ -38,23 +38,26 @@ class ShellRoutesTest {
         visible("Color style")
     }
 
-    @Test fun hapticsCanBeTurnedOffAcrossRecreation() {
+    @Test fun appearanceShowsLanguageInsteadOfEngineSwitchesAfterRecreation() {
         tab("Settings")
         visible("Appearance")
         ui.onNodeWithText("Appearance").performClick()
+        visible("Language")
         val label = ui.activity.getString(com.drdisagree.teledrive.R.string.v5_haptics)
-        fun row() = ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
-        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-        row().assertIsOn().performClick().assertIsOff()
+        ui.onNodeWithText(label).assertDoesNotExist()
         ui.activityRule.scenario.recreate()
-        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-        row().assertIsOff().performClick().assertIsOn()
+        visible("Language")
+        ui.onNodeWithText(label).assertDoesNotExist()
     }
 
     @Test fun filesHaveStorageSummarySearchAndSort() {
         tab("Files")
         visible("On device")
-        visible("Backed up")
+        ui.onNodeWithText("On device").performClick()
+        visible("Storage by type")
+        ui.onNodeWithText("Backed up", substring = true).assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        ui.waitForIdle()
         ui.onNodeWithContentDescription("Filter and sort").performClick()
         visible("Largest first")
         ui.onNodeWithText("Largest first").performClick()

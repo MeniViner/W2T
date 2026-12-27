@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.presentation.theme
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -36,4 +37,11 @@ fun TeleDriveTheme(
         shapes = TeleDriveShapes,
         content = content
     )
+}
+
+/** Prefer secondary text unless the selected palette loses contrast on an outgoing bubble. */
+fun androidx.compose.material3.ColorScheme.outgoingTimeColor(): androidx.compose.ui.graphics.Color {
+    val text = onSurfaceVariant.luminance() + 0.05f
+    val background = primaryContainer.luminance() + 0.05f
+    return if (maxOf(text, background) / minOf(text, background) >= 4.5f) onSurfaceVariant else onPrimaryContainer
 }

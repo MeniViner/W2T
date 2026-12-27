@@ -1,4 +1,5 @@
 <resources>
+    <string name="files_recent">Recent files</string>
     <string name="rc_storage_types">Storage by type</string>
     <string name="rc_files">Files</string>
     <string name="rc_privacy">Data and privacy</string>

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,12 +49,21 @@ fun SettingsScreen(
     onOpenSection: (SettingsSectionType) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val chatSettings = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
 
     GlassScaffold(
         topBar = {
             ArchiveTopBar(
                 title = {
                     Text(stringResource(Res.string.settings), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                },
+                actions = {
+                    if (chatSettings != null) {
+                        val about = SettingsSectionType.ABOUT
+                        IconButton(onClick = { onOpenSection(about) }) {
+                            Icon(about.icon, stringResource(about.titleRes))
+                        }
+                    }
                 },
                 navigationIcon = {
                     onBack?.let {
@@ -79,13 +89,11 @@ fun SettingsScreen(
             ) {
                 Spacer(Modifier.height(8.dp))
                 val capabilities = LocalPlatformCapabilities.current
-                val chatSettings = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
-                val language = LocalAppLanguageRow.current
                 val hiddenSections = buildSet {
                     if (chatSettings != null) addAll(listOf(SettingsSectionType.BACKUP,
                         SettingsSectionType.PLAYBACK,
                         SettingsSectionType.ADVANCED, SettingsSectionType.NOTIFICATIONS,
-                        SettingsSectionType.PERMISSIONS))
+                        SettingsSectionType.PERMISSIONS, SettingsSectionType.ABOUT))
                     if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
                     if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
                 }
@@ -97,9 +105,6 @@ fun SettingsScreen(
                         SettingsGroup {
                             group.forEach { section ->
                                 add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
-                                if (section == SettingsSectionType.APPEARANCE && chatSettings != null && language != null) {
-                                    add { LanguageRow(language) }
-                                }
                             }
                         }
                     }
@@ -141,7 +146,7 @@ class AppLanguageRow(
 val LocalAppLanguageRow = staticCompositionLocalOf<AppLanguageRow?> { null }
 
 @Composable
-internal fun LanguageRow(language: AppLanguageRow) {
+internal fun LanguageRow(language: AppLanguageRow, inline: Boolean = false) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val options = listOf(
         AppLanguage.HEBREW to stringResource(Res.string.language_hebrew),
@@ -150,8 +155,8 @@ internal fun LanguageRow(language: AppLanguageRow) {
     val name = options.first { it.first == language.effective }.second
     val label = if (language.systemDefault) stringResource(Res.string.language_system) + " · " + name else name
     Column {
-        SectionRow(Icons.Filled.Language, stringResource(Res.string.settings_language), label) {
-            expanded = !expanded && !language.openSystem()
+        SectionRow(Icons.Filled.Language, stringResource(Res.string.settings_language), if (inline) null else label) {
+            expanded = !expanded && (inline || !language.openSystem())
         }
         if (expanded) FlowRow(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
