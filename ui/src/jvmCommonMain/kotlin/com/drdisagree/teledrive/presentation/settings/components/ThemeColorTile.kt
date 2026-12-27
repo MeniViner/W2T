@@ -37,11 +37,12 @@ internal fun ThemeColorTile(
     scheme: ColorScheme,
     label: String,
     selected: Boolean,
+    tileWidth: androidx.compose.ui.unit.Dp = 80.dp,
     onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
-            .width(80.dp)
+            .width(tileWidth)
             .clip(RoundedCornerShape(16.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),

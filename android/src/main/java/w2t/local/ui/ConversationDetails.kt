@@ -4,7 +4,6 @@ import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
 import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import android.content.Intent
 import android.net.Uri
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
@@ -36,7 +35,6 @@ import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.presentation.components.FileGridItem
 import com.drdisagree.teledrive.presentation.components.glass.GlassScaffold
 import com.drdisagree.teledrive.presentation.gallery.components.DayHeaderRow
-import com.drdisagree.teledrive.presentation.gallery.components.GalleryTabSelector
 import com.drdisagree.teledrive.presentation.search.components.SearchFilterChip
 import com.drdisagree.teledrive.presentation.settings.SettingsClickRow
 import com.drdisagree.teledrive.presentation.settings.SettingsGroup
@@ -230,8 +228,9 @@ internal fun ConversationDetails(
     }) { padding ->
         when {
             !visible -> Text(tr(R.string.details_missing), Modifier.padding(padding).padding(16.dp))
-            !ready && !failed -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                CircularProgressIndicator()
+            !ready && !failed -> Column(Modifier.padding(padding).padding(16.dp)) {
+                Text(chat.title, style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             else -> LazyVerticalGrid(
                 columns = if (state.tab == DetailsTab.MEDIA) GridCells.Fixed(3) else GridCells.Fixed(1),
@@ -249,7 +248,7 @@ internal fun ConversationDetails(
                             Text(tr(R.string.st_summary, chat.messages.size, chat.media.size),
                                 style = MaterialTheme.typography.bodyMedium)
                             content?.let { data ->
-                                fun size(bytes: Long?) = bytes?.let { "\u2066" + Formatter.formatShortFileSize(context, it) + "\u2069" } ?: "—"
+                                fun size(bytes: Long?) = bytes?.let { archiveSize(context, it) } ?: "—"
                                 Text(tr(R.string.details_usage, size(data.localBytes), size(data.verifiedBytes)),
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -259,7 +258,11 @@ internal fun ConversationDetails(
                                     Spacer(Modifier.width(8.dp))
                                     Text(tr(R.string.details_manage))
                                 }
-                                TextButton(onBackup) {
+                                FilledTonalButton(onBackup, colors = if (status == R.string.cloud_drive_recovery_partial ||
+                                    status == R.string.chat_upload_failed) ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    ) else ButtonDefaults.filledTonalButtonColors()) {
                                     Icon(if (status == R.string.backup_ready || status == R.string.st_synced) Icons.Rounded.CloudDone else Icons.Rounded.CloudQueue, null)
                                     Spacer(Modifier.width(8.dp))
                                     Text(tr(status))
@@ -288,7 +291,7 @@ internal fun ConversationDetails(
                         if (!links && !selected) DetailCategories(state.tab, base, state.group) { state.group = it }
                         if (links && state.links != null) Text(tr(R.string.details_count, state.links.orEmpty().size),
                             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge)
-                        if (failed) TextButton({ reload++ }) { Text(tr(R.string.chat_retry)) }
+                        if (failed) ArchiveError(tr(R.string.w_problem), tr(R.string.chat_retry)) { reload++ }
                         else if (if (links) state.links.isNullOrEmpty() else rows.isEmpty())
                             Text(tr(R.string.details_empty), Modifier.padding(16.dp))
                     }
@@ -321,9 +324,9 @@ internal fun ConversationDetails(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(if (marked) Icons.Rounded.CheckCircle else icon, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f)) {
-                                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                        Text(label, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleSmall)
                                         val info = if (voice) row.message?.let { chat.messages.getOrNull(it)?.sender } else null
-                                        Text(listOfNotNull(info, Formatter.formatShortFileSize(context, row.bytes)).joinToString(" · "),
+                                        Text(listOfNotNull(info, archiveSize(context, row.bytes)).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (state.tab == DetailsTab.AUDIO) Icon(Icons.Rounded.PlayCircle, null)
@@ -366,6 +369,7 @@ internal fun ConversationDetails(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailTabs(tab: DetailsTab, select: (DetailsTab) -> Unit) {
     val labels = listOf(tr(R.string.w_media), tr(R.string.rc_files), tr(R.string.details_links), tr(R.string.details_audio))
@@ -373,7 +377,12 @@ private fun DetailTabs(tab: DetailsTab, select: (DetailsTab) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxOf(maxWidth, 80.dp * labels.size * scale)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Box(Modifier.width(width)) { GalleryTabSelector(labels, tab.ordinal) { select(DetailsTab.entries[it]) } }
+            PrimaryTabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.width(width)) {
+                labels.forEachIndexed { index, label ->
+                    Tab(selected = index == tab.ordinal, onClick = { select(DetailsTab.entries[index]) },
+                        text = { Text(label) })
+                }
+            }
         }
     }
 }

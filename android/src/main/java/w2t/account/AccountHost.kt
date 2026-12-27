@@ -1,6 +1,7 @@
 package w2t.account
 
 import androidx.compose.foundation.layout.*
+import w2t.local.ltrValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
@@ -170,11 +171,18 @@ internal fun GoogleAccountRows(
     email: String?, busy: Boolean, syncing: Boolean, failed: Boolean, missing: Boolean,
     mismatch: Boolean, login: () -> Unit, retry: () -> Unit, logout: () -> Unit
 ) {
+    var confirmExit by remember(email, busy) { mutableStateOf(false) }
+    if (confirmExit && email != null && !busy) {
+        ConfirmDialog(title = tr(R.string.google_exit_title), message = tr(R.string.google_exit_message, ltrValue(email)),
+            confirmLabel = tr(R.string.v5_exit), destructive = true,
+            onConfirm = { confirmExit = false; logout() }, onDismiss = { confirmExit = false })
+    }
+    val showFailure = failed && !busy && !syncing && !missing && !mismatch
     SettingsGroup(tr(R.string.v5_chats)) {
         add {
             SettingsClickRow(
                 title = if (email == null) tr(R.string.google_connect) else android.text.BidiFormatter.getInstance().unicodeWrap(email),
-                subtitle = tr(when {
+                subtitle = if (showFailure) null else tr(when {
                     missing -> R.string.google_missing
                     failed && email == null -> R.string.google_sign_in_failed
                     mismatch -> R.string.google_mismatch
@@ -184,13 +192,17 @@ internal fun GoogleAccountRows(
                     else -> R.string.google_text
                 }),
                 enabled = !busy,
-                trailing = if (email == null) null else ({
-                    TextButton(onClick = logout, enabled = !busy,
-                        modifier = Modifier.heightIn(min = 48.dp)) { Text(tr(R.string.v5_exit)) }
-                }),
                 icon = Icons.Rounded.AccountCircle,
-                onClick = if (email == null) login else if (failed && !syncing) retry else null
+                onClick = if (email == null && !showFailure) login else null
             )
+        }
+        add(visible = showFailure) {
+            w2t.local.ArchiveError(tr(if (email == null) R.string.google_sign_in_failed else R.string.google_retry),
+                tr(R.string.chat_retry), if (email == null) login else retry)
+        }
+        add(visible = email != null) {
+            SettingsClickRow(tr(R.string.v5_exit), { confirmExit = true }, enabled = !busy,
+                icon = Icons.AutoMirrored.Rounded.Logout)
         }
         add(visible = busy || syncing) {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))

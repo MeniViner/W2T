@@ -11,4 +11,6 @@
     <string name="google_progress">מסנכרן שיחות והגדרות…</string>
     <string name="google_missing">יש להוסיף חשבון Google בהגדרות המכשיר ולנסות שוב.</string>
     <string name="google_sign_in_failed">הכניסה ל־Google נכשלה. אפשר לנסות שוב.</string>
+    <string name="google_exit_title">לצאת מחשבון Google?</string>
+    <string name="google_exit_message">לצאת מהחשבון %1$s במכשיר הזה?</string>
 </resources>

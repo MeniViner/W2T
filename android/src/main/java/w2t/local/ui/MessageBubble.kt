@@ -20,6 +20,7 @@ import com.drdisagree.teledrive.R
 import com.drdisagree.teledrive.presentation.components.iconFor
 import w2t.chat.MediaKind
 import w2t.chat.mediaKind
+import w2t.local.archiveSize
 import w2t.local.AttachmentTile
 import w2t.local.MediaTap
 import w2t.local.mediaTap
@@ -286,7 +287,7 @@ fun MessageMediaContent(
                 if (!local) Icon(Icons.Rounded.CloudDownload, tr(R.string.common_download), Modifier.size(16.dp))
                 if (bytes != null && kind == MediaKind.DOCUMENT) {
                     Text(displayName.substringAfterLast('.', "").uppercase() + " · " +
-                        android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes),
+                        archiveSize(androidx.compose.ui.platform.LocalContext.current, bytes),
                         style = MaterialTheme.typography.labelSmall)
                 }
             }

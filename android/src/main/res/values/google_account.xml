@@ -11,4 +11,6 @@
     <string name="google_progress">Syncing chats and settings…</string>
     <string name="google_missing">Add a Google account in Android settings, then try again.</string>
     <string name="google_sign_in_failed">Google sign-in failed. Tap to retry.</string>
+    <string name="google_exit_title">Sign out of Google?</string>
+    <string name="google_exit_message">Sign out of %1$s on this device?</string>
 </resources>

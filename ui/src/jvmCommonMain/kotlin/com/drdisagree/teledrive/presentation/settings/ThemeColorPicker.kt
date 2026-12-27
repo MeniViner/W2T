@@ -2,7 +2,7 @@ package com.drdisagree.teledrive.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.domain.model.ThemeColor
 import com.drdisagree.teledrive.domain.model.ThemeStyle
 import com.drdisagree.teledrive.presentation.components.HorizontalScrollbar
-import com.drdisagree.teledrive.presentation.components.horizontalFadingEdges
 import com.drdisagree.teledrive.presentation.components.wheelToHorizontalScroll
 import com.drdisagree.teledrive.presentation.settings.components.ThemeColorTile
 import com.drdisagree.teledrive.presentation.theme.paletteStyle
@@ -36,23 +35,24 @@ fun ThemeColorPicker(
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = colors.indexOf(selected).coerceAtLeast(0)
     )
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalFadingEdges(listState)
-                .wheelToHorizontalScroll(listState)
-        ) {
-            items(colors, key = { it.name }) { color ->
-                ThemeColorTile(
-                    scheme = previewScheme(color, style),
-                    label = labels[color].orEmpty(),
-                    selected = color == selected,
-                    onClick = { onSelect(color) }
-                )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val count = (maxWidth / 80.dp).toInt().coerceAtLeast(1)
+            val width = (maxWidth - 4.dp * (count - 1)) / count
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().wheelToHorizontalScroll(listState)
+            ) {
+                items(colors, key = { it.name }) { color ->
+                    ThemeColorTile(
+                        scheme = previewScheme(color, style),
+                        label = labels[color].orEmpty(),
+                        selected = color == selected,
+                        tileWidth = width,
+                        onClick = { onSelect(color) }
+                    )
+                }
             }
         }
         HorizontalScrollbar(listState)

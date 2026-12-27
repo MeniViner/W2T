@@ -105,9 +105,9 @@ internal fun DrivePanel(session: CloudSession) {
             add { SettingsClickRow(tr(R.string.cloud_drive_unlock), { prompt = R.string.cloud_drive_unlock }, status) }
         } else {
             add {
-                BackupRow(tr(if (session.status == R.string.chat_lookup_failed) R.string.chat_lookup_failed
-                    else R.string.v5_unknown), status.takeUnless { session.status == R.string.chat_lookup_failed },
-                    Icons.Rounded.CloudOff, tr(R.string.v5_retry), session::reconnect)
+                if (session.status == R.string.chat_lookup_failed)
+                    w2t.local.ArchiveError(tr(R.string.chat_lookup_failed), tr(R.string.v5_retry), session::reconnect)
+                else BackupRow(tr(R.string.v5_unknown), status, Icons.Rounded.CloudOff, tr(R.string.v5_retry), session::reconnect)
             }
         }
     }
