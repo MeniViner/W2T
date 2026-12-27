@@ -37,12 +37,11 @@ internal fun ThemeColorTile(
     scheme: ColorScheme,
     label: String,
     selected: Boolean,
-    tileWidth: androidx.compose.ui.unit.Dp = 80.dp,
     onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
-            .width(tileWidth)
+            .width(76.dp)
             .clip(RoundedCornerShape(16.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -50,13 +49,13 @@ internal fun ThemeColorTile(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .border(
-                    width = 4.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    width = 2.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = CircleShape
                 )
-                .padding(4.dp),
+                .padding(5.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
@@ -68,7 +67,7 @@ internal fun ThemeColorTile(
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(22.dp)
                         .background(scheme.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -81,7 +80,7 @@ internal fun ThemeColorTile(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

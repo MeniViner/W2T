@@ -26,6 +26,7 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
 import com.drdisagree.teledrive.presentation.search.SearchScreen
 import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
 import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
+import com.drdisagree.teledrive.presentation.settings.SettingsStyle
 import com.drdisagree.teledrive.presentation.settings.SettingsScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
@@ -246,12 +247,14 @@ fun AppNavHost(
         }
         composable<Route.Settings> {
             UnderBottomBar {
-                SettingsScreen(
-                    onBack = null,
-                    onOpenSection = { section ->
-                        navController.navigateOnce(Route.SettingsSection(section.name))
-                    }
-                )
+                SettingsStyle {
+                    SettingsScreen(
+                        onBack = null,
+                        onOpenSection = { section ->
+                            navController.navigateOnce(Route.SettingsSection(section.name))
+                        }
+                    )
+                }
             }
         }
         composable<Route.SettingsSection> { entry ->
@@ -259,18 +262,20 @@ fun AppNavHost(
             val section = SettingsSectionType.entries
                 .firstOrNull { it.name == route.section }
                 ?: SettingsSectionType.ACCOUNT
-            SettingsSectionScreen(
-                section = section,
-                onOpenChannels = { navController.navigateOnce(Route.Channels) },
-                onBack = { navController.popBackStackOnce() },
-                onOpenExclusions = { navController.navigateOnce(Route.Exclusions) },
-                onOpenProxy = { navController.navigateOnce(Route.Proxy) },
-                onLoggedOut = {
-                    navController.navigateOnce(Route.Onboarding) {
-                        popUpTo(0) { inclusive = true }
+            SettingsStyle {
+                SettingsSectionScreen(
+                    section = section,
+                    onOpenChannels = { navController.navigateOnce(Route.Channels) },
+                    onBack = { navController.popBackStackOnce() },
+                    onOpenExclusions = { navController.navigateOnce(Route.Exclusions) },
+                    onOpenProxy = { navController.navigateOnce(Route.Proxy) },
+                    onLoggedOut = {
+                        navController.navigateOnce(Route.Onboarding) {
+                            popUpTo(0) { inclusive = true }
+                        }
                     }
-                }
-            )
+                )
+            }
         }
         composable<Route.Exclusions> {
             ExclusionsScreen(onBack = { navController.popBackStackOnce() })

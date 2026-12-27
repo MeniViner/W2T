@@ -105,9 +105,9 @@ internal fun DrivePanel(session: CloudSession) {
             add { SettingsClickRow(tr(R.string.cloud_drive_unlock), { prompt = R.string.cloud_drive_unlock }, status) }
         } else {
             add {
-                if (session.status == R.string.chat_lookup_failed)
-                    w2t.local.ArchiveError(tr(R.string.chat_lookup_failed), tr(R.string.v5_retry), session::reconnect)
-                else BackupRow(tr(R.string.v5_unknown), status, Icons.Rounded.CloudOff, tr(R.string.v5_retry), session::reconnect)
+                BackupRow(tr(if (session.status == R.string.chat_lookup_failed) R.string.chat_lookup_failed
+                    else R.string.v5_unknown), status.takeUnless { session.status == R.string.chat_lookup_failed },
+                    Icons.Rounded.CloudOff, tr(R.string.v5_retry), session::reconnect)
             }
         }
     }
@@ -132,9 +132,9 @@ private fun LegacyDrivePanel(session: CloudSession, refreshChats: () -> Unit) {
     val snapshot by session.index.files.collectAsStateWithLifecycle()
     val remote = snapshot.orEmpty()
     val running = tasks.firstOrNull { it.state == TransferState.RUNNING }
-    if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp))
     if (running != null) LinearProgressIndicator(
-        progress = { running.progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        progress = { running.progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
     )
     if (session.status != 0) {
         Text(tr(session.status), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodySmall)

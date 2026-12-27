@@ -129,13 +129,9 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
 
     val language = com.drdisagree.teledrive.presentation.LocalEffectiveLanguage.current ?: prefs.language
     val languageSettings = com.drdisagree.teledrive.presentation.LocalLanguageSettings.current
-    val archiveLanguage = com.drdisagree.teledrive.presentation.settings.LocalAppLanguageRow.current != null &&
+    val languageAtRoot = com.drdisagree.teledrive.presentation.settings.LocalAppLanguageRow.current != null &&
         com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current != null
-    if (archiveLanguage) {
-        val picker = checkNotNull(com.drdisagree.teledrive.presentation.settings.LocalAppLanguageRow.current)
-        SettingsGroup { add { com.drdisagree.teledrive.presentation.settings.LanguageRow(picker, inline = true) } }
-    }
-    if (!archiveLanguage && showLanguageDialog) {
+    if (!languageAtRoot && showLanguageDialog) {
         ChoiceDialog(
             title = stringResource(Res.string.settings_language),
             options = listOf(AppLanguage.ENGLISH to stringResource(Res.string.language_english), AppLanguage.HEBREW to stringResource(Res.string.language_hebrew)),
@@ -148,7 +144,7 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
         )
     }
 
-    if (!archiveLanguage) SettingsGroup(stringResource(Res.string.settings_language)) {
+    if (!languageAtRoot) SettingsGroup(stringResource(Res.string.settings_language)) {
         add {
             SettingsClickRow(
                 icon = Icons.Filled.Language,
@@ -196,12 +192,11 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
     SettingsGroup(stringResource(Res.string.settings_color_style)) {
         add {
             FlowRow(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                val visible = setOf(ThemeStyle.TONAL_SPOT, ThemeStyle.VIBRANT, ThemeStyle.NEUTRAL,
-                    ThemeStyle.MONOCHROME, prefs.themeStyle)
-                styleLabels.filter { !archiveLanguage || it.first in visible }.forEach { (style, label) ->
+                styleLabels.forEach { (style, label) ->
                     ThemeColorTile(
                         scheme = previewScheme(themeColor,style),
-                        label = label,
+                        label = if (themeColor == ThemeColor.AUTO && style == ThemeStyle.VIBRANT)
+                            colorLabels[ThemeColor.AUTO].orEmpty() else label,
                         selected = prefs.themeStyle == style,
                         onClick = { viewModel.update { it.copy(themeStyle = style) } }
                     )
@@ -211,7 +206,7 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
     }
     val feedbackRow = LocalTouchFeedbackRow.current
     SettingsGroup(stringResource(Res.string.settings_group_style)) {
-        if (!archiveLanguage && feedbackRow != null) add { feedbackRow() }
+        if (feedbackRow != null) add { feedbackRow() }
         add {
             SettingsClickRow(
                 icon = Icons.Filled.Brightness6,
@@ -234,7 +229,7 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
                 onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
             )
         }
-        add(visible = !archiveLanguage && liquidGlassSupported) {
+        add(visible = liquidGlassSupported) {
             SettingsSwitchRow(
                 icon = Icons.Filled.BlurOn,
                 title = stringResource(Res.string.settings_liquid_glass),
@@ -243,7 +238,7 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsPresen
                 onChange = { value -> viewModel.update { it.copy(liquidGlass = value) } }
             )
         }
-        add(visible = !archiveLanguage && liquidGlassSupported && prefs.liquidGlass) {
+        add(visible = liquidGlassSupported && prefs.liquidGlass) {
             SettingsSwitchRow(
                 icon = Icons.Filled.BatterySaver,
                 title = stringResource(Res.string.settings_liquid_glass_battery_saver),

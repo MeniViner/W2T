@@ -16,7 +16,6 @@ import com.drdisagree.teledrive.R
 import com.drdisagree.teledrive.presentation.settings.*
 import java.time.ZoneId
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 
 @Composable
@@ -50,8 +49,6 @@ internal fun ChatPreferences(vm: ChatSession) {
     SettingsGroup(tr(R.string.w_chats)) {
         add { SettingsClickRow(tr(R.string.v5_name), { editName = true }, preferred.ifBlank { tr(R.string.v5_hint) },
             icon = Icons.Rounded.Person) }
-        add { SettingsSwitchRow(tr(R.string.chat_split), vm.splitChats, vm::changeSplitChats,
-            icon = Icons.Rounded.Group) }
         add { SettingsSwitchRow(tr(R.string.chat_downloads), downloads, {
             downloads = it
             prefs.edit().putBoolean("downloads",it).apply()
@@ -72,7 +69,9 @@ internal fun ChatPreferences(vm: ChatSession) {
                 media.edit().putBoolean(w2t.cloud.UNMETERED, it).apply()
             }, icon = Icons.Rounded.Wifi)
         }
-        add { SettingsClickRow(tr(R.string.w_zone), { picker = true }, ltrValue(zone ?: system), icon = Icons.Rounded.Schedule) }
+        add { SettingsSwitchRow(tr(R.string.chat_split), vm.splitChats, vm::changeSplitChats,
+            icon = Icons.Rounded.Group) }
+        add { SettingsClickRow(tr(R.string.w_zone), { picker = true }, zone ?: system, icon = Icons.Rounded.Schedule) }
     }
     StorageControls(vm)
     if (picker) {
@@ -125,7 +124,6 @@ internal fun ChatAbout() {
     }
     var licenses by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val arrow: @Composable () -> Unit = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
     fun visit(link: AboutLink) {
         failed = !openAboutLink(link) { url ->
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
@@ -133,37 +131,39 @@ internal fun ChatAbout() {
     }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Image(icon, null, Modifier.size(48.dp))
+            Image(icon, null, Modifier.size(56.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("W2T", style = MaterialTheme.typography.titleLarge)
-                Text(ltrValue(version), style = MaterialTheme.typography.bodyLarge)
+                Text("\u2066$version\u2069", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
     SettingsGroup(tr(R.string.up_group)) {
-        if (releaseUpdates) add { UpdatePermissionRow() }
-        if (com.drdisagree.teledrive.BuildConfig.APPLICATION_ID == "com.menis10tec.w2t") add { UpdateRow() }
-        if (com.drdisagree.teledrive.BuildConfig.APPLICATION_ID != "com.menis10tec.w2t") add { SettingsClickRow(tr(R.string.a_updates), { visit(AboutLink.RELEASES) }, trailing = arrow, icon = Icons.Rounded.Update) }
+        if (releaseUpdates) {
+            add { UpdatePermissionRow() }
+            add { UpdateRow() }
+        }
+        add { SettingsClickRow(tr(R.string.a_updates), { visit(AboutLink.RELEASES) }, icon = Icons.Rounded.Update) }
     }
     SettingsGroup(tr(R.string.rc_privacy)) {
-        add { SettingsClickRow(tr(R.string.rc_contact), { visit(AboutLink.SUPPORT) }, trailing = arrow, icon = Icons.Rounded.Feedback) }
+        add { SettingsClickRow(tr(R.string.rc_contact), { visit(AboutLink.SUPPORT) }, icon = Icons.Rounded.Feedback) }
         add { SettingsClickRow(tr(R.string.rc_policy_link), { visit(AboutLink.PRIVACY) },
-            tr(R.string.a_policy), trailing = arrow, icon = Icons.Rounded.PrivacyTip) }
+            tr(R.string.a_policy), icon = Icons.Rounded.PrivacyTip) }
     }
     SettingsGroup(tr(R.string.a_licenses)) {
-        add { SettingsClickRow("TeleDrive", { visit(AboutLink.TELEDRIVE) }, tr(R.string.rc_credits), trailing = arrow, icon = Icons.Rounded.Source) }
-        add { SettingsClickRow(tr(R.string.v5_licenses), { licenses = true }, "Apache 2.0 · Heebo", trailing = arrow, icon = Icons.Rounded.Article) }
+        add { SettingsClickRow("TeleDrive", { visit(AboutLink.TELEDRIVE) }, tr(R.string.rc_credits), icon = Icons.Rounded.Source) }
+        add { SettingsClickRow(tr(R.string.v5_licenses), { licenses = true }, "Apache 2.0 · Heebo", icon = Icons.Rounded.Article) }
     }
     if (licenses) com.drdisagree.teledrive.presentation.SlidePage({ licenses = false }) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 TextButton({ licenses = false }) { Text(tr(R.string.w_back)) }
                 SettingsGroup(tr(R.string.v5_licenses)) {
-                    add { SettingsClickRow("Apache 2.0", { visit(AboutLink.LICENSE) }, trailing = arrow, icon = Icons.Rounded.Article) }
-                    add { SettingsClickRow("Heebo · SIL OFL 1.1", { visit(AboutLink.HEEBO) }, trailing = arrow, icon = Icons.Rounded.TextFields) }
+                    add { SettingsClickRow("Apache 2.0", { visit(AboutLink.LICENSE) }, icon = Icons.Rounded.Article) }
+                    add { SettingsClickRow("Heebo · SIL OFL 1.1", { visit(AboutLink.HEEBO) }, icon = Icons.Rounded.TextFields) }
                 }
             }
         }

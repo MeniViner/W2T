@@ -11,12 +11,13 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsSectionTitle(title: String) {
+    val settings = LocalSettingsStyle.current
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+        color = if (settings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = (if (settings) Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
+            else Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             .semantics { heading() }
     )
 }

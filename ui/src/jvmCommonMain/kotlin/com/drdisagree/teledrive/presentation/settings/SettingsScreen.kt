@@ -1,7 +1,5 @@
 package com.drdisagree.teledrive.presentation.settings
 
-import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
-import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.components.IconTooltip
 import com.drdisagree.teledrive.presentation.components.VerticalScrollbar
 import com.drdisagree.teledrive.presentation.components.glass.GlassScaffold
+import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
+import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
+import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.teledrive.presentation.settings.components.SectionRow
@@ -49,16 +51,17 @@ fun SettingsScreen(
     onOpenSection: (SettingsSectionType) -> Unit
 ) {
     val scrollState = rememberScrollState()
-    val chatSettings = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
+    val lifted by rememberToolbarLift(scrollState)
 
     GlassScaffold(
         topBar = {
-            ArchiveTopBar(
+            TopAppBar(
+                colors = liftedTopAppBarColors(lifted),
                 title = {
-                    Text(stringResource(Res.string.settings), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    GlassToolbarItem(contentPadding = PaddingValues(horizontal = 24.dp)) { Text(stringResource(Res.string.settings)) }
                 },
                 actions = {
-                    if (chatSettings != null) {
+                    if (com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current != null) {
                         val about = SettingsSectionType.ABOUT
                         IconButton(onClick = { onOpenSection(about) }) {
                             Icon(about.icon, stringResource(about.titleRes))
@@ -67,12 +70,14 @@ fun SettingsScreen(
                 },
                 navigationIcon = {
                     onBack?.let {
-                        IconTooltip(label = stringResource(Res.string.common_back)) {
-                            ArchiveNavigationButton(onClick = it) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(Res.string.common_back)
-                                )
+                        GlassToolbarItem {
+                            IconTooltip(label = stringResource(Res.string.common_back)) {
+                                IconButton(onClick = it) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(Res.string.common_back)
+                                    )
+                                }
                             }
                         }
                     }
@@ -84,11 +89,12 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding())
                     .verticalScroll(scrollState)
             ) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
                 val capabilities = LocalPlatformCapabilities.current
+                val chatSettings = com.drdisagree.teledrive.presentation.navigation.LocalChatSettings.current
+                val language = LocalAppLanguageRow.current
                 val hiddenSections = buildSet {
                     if (chatSettings != null) addAll(listOf(SettingsSectionType.BACKUP,
                         SettingsSectionType.PLAYBACK,
@@ -105,6 +111,9 @@ fun SettingsScreen(
                         SettingsGroup {
                             group.forEach { section ->
                                 add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+                                if (section == SettingsSectionType.APPEARANCE && chatSettings != null && language != null) {
+                                    add { LanguageRow(language) }
+                                }
                             }
                         }
                     }
@@ -146,7 +155,7 @@ class AppLanguageRow(
 val LocalAppLanguageRow = staticCompositionLocalOf<AppLanguageRow?> { null }
 
 @Composable
-internal fun LanguageRow(language: AppLanguageRow, inline: Boolean = false) {
+internal fun LanguageRow(language: AppLanguageRow) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val options = listOf(
         AppLanguage.HEBREW to stringResource(Res.string.language_hebrew),
@@ -155,8 +164,8 @@ internal fun LanguageRow(language: AppLanguageRow, inline: Boolean = false) {
     val name = options.first { it.first == language.effective }.second
     val label = if (language.systemDefault) stringResource(Res.string.language_system) + " · " + name else name
     Column {
-        SectionRow(Icons.Filled.Language, stringResource(Res.string.settings_language), if (inline) null else label) {
-            expanded = !expanded && (inline || !language.openSystem())
+        SectionRow(Icons.Filled.Language, stringResource(Res.string.settings_language), label) {
+            expanded = !expanded && !language.openSystem()
         }
         if (expanded) FlowRow(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

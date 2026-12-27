@@ -7,7 +7,7 @@ import com.drdisagree.teledrive.presentation.components.GroupedListScope
 
 @Composable
 fun SettingsGroup(content: GroupedListScope.() -> Unit) {
-    GroupedList(horizontalPadding = 16.dp, content = content)
+    GroupedList(horizontalPadding = 16.dp, connected = LocalSettingsStyle.current, content = content)
 }
 
 @Composable

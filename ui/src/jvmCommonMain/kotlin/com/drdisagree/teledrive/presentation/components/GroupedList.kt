@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,10 +13,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -23,16 +30,29 @@ import androidx.compose.ui.unit.dp
 fun GroupedList(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 16.dp,
+    connected: Boolean = false,
     content: GroupedListScope.() -> Unit
 ) {
     val items = GroupedListScope().apply(content).items
     if (items.isEmpty()) return
+
+    val visibleIndices = if (!connected) emptyList() else items.mapIndexedNotNull { index, item ->
+        index.takeIf { item.visible }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding)
     ) {
-        items.forEach { item ->
+        items.forEachIndexed { index, item ->
+            val shape = if (connected) {
+                val position = visibleIndices.indexOf(index)
+                animateShapeCorners(
+                    isFirst = position == 0,
+                    isLast = position >= 0 && position == visibleIndices.lastIndex
+                ).value
+            } else MaterialTheme.shapes.large
             AnimatedVisibility(
                 visible = item.visible,
                 enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) +
@@ -42,15 +62,42 @@ fun GroupedList(
             ) {
                 Column {
                     Surface(
-                        shape = MaterialTheme.shapes.large,
+                        shape = shape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         item.content()
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(if (connected) 2.dp else 8.dp))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun animateShapeCorners(isFirst: Boolean, isLast: Boolean): State<Shape> {
+    val top by animateDpAsState(
+        targetValue = if (isFirst) OUTER_CORNER else INNER_CORNER,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "topCorner"
+    )
+    val bottom by animateDpAsState(
+        targetValue = if (isLast) OUTER_CORNER else INNER_CORNER,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "bottomCorner"
+    )
+    return remember {
+        derivedStateOf {
+            RoundedCornerShape(
+                topStart = top,
+                topEnd = top,
+                bottomStart = bottom,
+                bottomEnd = bottom
+            )
+        }
+    }
+}
+
+private val OUTER_CORNER = 24.dp
+private val INNER_CORNER = 6.dp

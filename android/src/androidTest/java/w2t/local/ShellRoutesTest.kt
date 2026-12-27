@@ -38,16 +38,17 @@ class ShellRoutesTest {
         visible("Color style")
     }
 
-    @Test fun appearanceShowsLanguageInsteadOfEngineSwitchesAfterRecreation() {
+    @Test fun hapticsCanBeTurnedOffAcrossRecreation() {
         tab("Settings")
         visible("Appearance")
         ui.onNodeWithText("Appearance").performClick()
-        visible("Language")
         val label = ui.activity.getString(com.drdisagree.teledrive.R.string.v5_haptics)
-        ui.onNodeWithText(label).assertDoesNotExist()
+        fun row() = ui.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        row().assertIsOn().performClick().assertIsOff()
         ui.activityRule.scenario.recreate()
-        visible("Language")
-        ui.onNodeWithText(label).assertDoesNotExist()
+        ui.waitUntil(8000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        row().assertIsOff().performClick().assertIsOn()
     }
 
     @Test fun filesHaveStorageSummarySearchAndSort() {
