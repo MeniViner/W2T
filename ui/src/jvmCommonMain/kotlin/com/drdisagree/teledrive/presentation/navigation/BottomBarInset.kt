@@ -15,8 +15,8 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
  */
 val LocalBottomBarHeight = compositionLocalOf { 0.dp }
 
-/** 12dp margin, the 64dp bar, and another 12dp margin. */
-val BottomBarHeight: Dp = 88.dp
+/** The navigation gesture inset is applied separately by the scaffold. */
+val BottomBarHeight: Dp = 80.dp
 
 /** Scaffold already parks a FAB above the system inset with its own margin. */
-val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
+val FabBottomBarInset: Dp = BottomBarHeight - 16.dp

@@ -38,7 +38,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,7 +66,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
-import com.drdisagree.teledrive.presentation.DpRect
 import com.drdisagree.teledrive.presentation.navigateTopLevel
 
 @Composable
@@ -229,7 +227,6 @@ internal fun MainScaffold(
                 )
             }
             if (!useRail) {
-                var navSlots by remember { mutableStateOf(emptyMap<Int, DpRect>()) }
                 val topLevelIndex = destinations.indexOfFirst { destination ->
                     currentDestination.belongsTo(destination, useRail)
                 }
@@ -245,17 +242,9 @@ internal fun MainScaffold(
                             fadeOut(tween(BAR_SLIDE_MS)),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
-                    FloatingNavigationBar(
-                        backdrop = navBackdrop,
-                        selectedIndex = selectedNavIndex,
-                        onNavigate = {
-                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, it)
-                        },
-                        slots = navSlots,
-                        onSlotMeasured = { index, slot ->
-                            if (navSlots[index] != slot) navSlots = navSlots + (index to slot)
-                        }
-                    )
+                    ArchiveNavigationBar(selectedNavIndex) {
+                        navigateTopLevel(navController, tabSwitch, selectedNavIndex, it)
+                    }
                 }
             }
             NoticeHost(
