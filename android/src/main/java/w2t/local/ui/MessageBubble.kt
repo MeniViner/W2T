@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource as tr
 import androidx.compose.ui.semantics.selected
@@ -24,6 +23,9 @@ import w2t.local.AttachmentTile
 import w2t.local.MediaTap
 import w2t.local.mediaTap
 import w2t.local.mediaLabel
+import w2t.local.audioClock
+import w2t.local.rememberVoice
+import w2t.local.VoiceWaveform
 
 /**
  * Position of a message within a consecutive group from the same sender.
@@ -88,38 +90,6 @@ fun MessageBubble(
         // messages wrap instead of stretching edge-to-edge.
         val maxBubbleWidth = maxWidth * 0.82f
 
-        if (mediaKind == MediaKind.STICKER || mediaKind == MediaKind.PHOTO || mediaKind == MediaKind.VIDEO) {
-            // The tile clips its own pixels. Sender, caption and sticker time sit on
-            // the conversation background, with selection outside the image bounds.
-            Row(
-                Modifier.semantics { selected = isSelected }
-                    .combinedClickable(onClick = onClick, onLongClick = onLongClick,
-                        onLongClickLabel = tr(if (isSelected) R.string.reader_deselect else R.string.reader_select)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                @Composable fun cue() {
-                    Icon(if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.Search,
-                        null, Modifier.padding(horizontal = 4.dp).size(24.dp), tint = colors.primary)
-                }
-                if (mine && (isSelected || searchMatch)) cue()
-                CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-                    Column(Modifier.widthIn(max = maxBubbleWidth), verticalArrangement = Arrangement.spacedBy(4.dp),
-                        horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-                        if (showSenderName && !mine && !system) {
-                            Text(senderName, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                        }
-                        content()
-                        if (mediaKind == MediaKind.STICKER && timestamp != null) {
-                            Text("\u2066$timestamp\u2069", style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant)
-                        }
-                    }
-                }
-                if (!mine && (isSelected || searchMatch)) cue()
-            }
-            return@BoxWithConstraints
-        }
-
         Surface(
             modifier = Modifier
                 .widthIn(max = maxBubbleWidth)
@@ -132,7 +102,7 @@ fun MessageBubble(
             contentColor = contentColor,
             shape = bubbleShape
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = if (system) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Sender name (for incoming messages, only on first in group or after date change)
                 if (showSenderName && !mine && !system) {
                     Text(
@@ -146,12 +116,12 @@ fun MessageBubble(
                 content()
 
                 // Timestamp (for non-system messages)
-                if (!system && timestamp != null) {
+                if (!system && timestamp != null && mediaKind != MediaKind.PHOTO && mediaKind != MediaKind.VIDEO) {
                     Text(
                         "\u2066$timestamp\u2069",
                         modifier = Modifier.align(Alignment.End),
                         style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.78f)
+                        color = if (isSelected || searchMatch) contentColor else colors.onSurfaceVariant
                     )
                 }
             }
@@ -294,9 +264,18 @@ fun MessageMediaContent(
             Icon(
                 if (kind in listOf(MediaKind.AUDIO, MediaKind.VOICE)) Icons.Rounded.PlayCircle else iconFor(displayName),
                 tr(if (kind in listOf(MediaKind.AUDIO, MediaKind.VOICE)) R.string.cloud_play else R.string.w_attachment_open),
-                Modifier.size(48.dp)
+                Modifier.size(24.dp)
             )
-            Column {
+            if (kind == MediaKind.VOICE) {
+                val voice = if (local) rememberVoice(file) else null
+                Column(Modifier.weight(1f)) {
+                    voice?.peaks?.let { VoiceWaveform(it, 0f) }
+                    val duration = voice?.durationMs ?: videoDuration
+                    Text(if (duration != null && duration > 0) "\u20660:00 / ${audioClock(duration)}\u2069"
+                        else tr(R.string.w_voice), style = MaterialTheme.typography.bodySmall)
+                }
+                if (!local) Icon(Icons.Rounded.CloudDownload, tr(R.string.common_download), Modifier.size(16.dp))
+            } else Column {
                 Text(mediaLabel(displayName), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (!local) Icon(Icons.Rounded.CloudDownload, tr(R.string.common_download), Modifier.size(16.dp))
@@ -312,8 +291,8 @@ fun MessageMediaContent(
 
 @Composable
 private fun MediaTime(label: String) {
-    Text("\u2066$label\u2069", style = MaterialTheme.typography.labelMedium, color = Color.White,
-        modifier = Modifier.background(Color.Black.copy(alpha = 0.72f), MaterialTheme.shapes.small)
+    Text("\u2066$label\u2069", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.inverseOnSurface,
+        modifier = Modifier.background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.small)
             .padding(horizontal = 8.dp, vertical = 4.dp))
 }
 

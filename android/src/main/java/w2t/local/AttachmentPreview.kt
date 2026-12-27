@@ -106,6 +106,9 @@ internal fun LocalPlayback(
                     tr(if (playing) R.string.share_pause else R.string.cloud_play), Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
+                rememberVoice(file)?.peaks?.let { peaks ->
+                    VoiceWaveform(peaks, elapsed.toFloat() / duration.coerceAtLeast(1L))
+                }
                 // Material Slider handles logical start, gestures and accessibility in both directions.
                 Slider(value = elapsed.toFloat().coerceIn(0f, duration.toFloat()),
                     onValueChange = { scrub = it }, valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),

@@ -1,4 +1,5 @@
 <resources>
+    <string name="reader_read_only">Read-only conversation</string>
     <string name="reader_details_target">Conversation details for %1$s</string>
     <string name="reader_apply">Apply</string>
     <string name="reader_missing_row">This message is no longer available</string>

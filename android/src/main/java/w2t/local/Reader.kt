@@ -751,7 +751,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                 val groupPos = result?.groups?.getOrNull(pos) ?: GroupPosition.SINGLE
                 val prior = if (pos > 0) s.messages[visible[pos - 1]] else null
                 val newDay = prior == null || dates.day(prior) != dates.day(m)
-                val showSenderName = !mine && !system && (groupPos == GroupPosition.SINGLE || groupPos == GroupPosition.FIRST)
+                val showSenderName = participants.size > 2 && !mine && !system && (newDay || groupPos == GroupPosition.SINGLE || groupPos == GroupPosition.FIRST)
                 val timestamp = if (!system) dates.time(m) else null
 
                 // Date separator
@@ -827,7 +827,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                             }
 
                             // Message text
-                            if (body.isNotEmpty()) {
+                            if (body.isNotBlank()) {
                                 Text(
                                     remember(body, expanded, selected.isEmpty()) {
                                         messageText(if (long && !expanded) body.take(1400) + "…" else body, selected.isEmpty())
@@ -844,6 +844,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
 
                             // Missing attachment indicator
                             if (reason != 0) MissingAttachment(reason)
+                            else if (file == null && body.isBlank()) MissingAttachment(R.string.reader_missing_row)
 
                         }
                     }
@@ -863,6 +864,12 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
         if (showMatches) MatchControls(found?.size, matchIndex, ::stepMatch,
             Modifier.align(Alignment.BottomCenter).padding(8.dp))
     } // closes Box(Modifier.weight(1f))
+
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Text(tr(R.string.reader_read_only), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 
     // ===== FULL-SCREEN MEDIA VIEWER =====
     preview?.let { index ->
