@@ -239,8 +239,14 @@ class ArchivalImportInstrumentedTest {
         val saved = library.retain(read(zip(base(), mapOf("photo.jpg" to byteArrayOf(3, 3)), "keep.zip")))
         val source = saved.digests.single()
         val archival = "c".repeat(64)
-        val key = messageKey(saved.messages.first { it.attachment != null })
-        assertTrue(record(saved, 0, archival, 1_700_000_000_000L, source, key))
+        val message = saved.messages.first { it.attachment != null }
+        val key = messageKey(message)
+        // A valid MESSAGE correction must match the original occurrence, even after a retry fails.
+        val originalTime = requireNotNull(message.epochMillis)
+        assertTrue(record(saved, 0, archival, originalTime, source, key))
+        val before = library.open(library.records().single { it.conversationId == saved.conversationId })
+        assertEquals(originalTime, before.archivalTimes.single())
+        assertEquals(archival, before.archivalDigest(0))
 
         // A later preparation fails on storage; the old remote object stays authoritative.
         assertTrue(library.recordArchival(saved.conversationId, saved.hash, listOf(ArchivalRecord(
