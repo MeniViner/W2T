@@ -1,0 +1,16 @@
+<resources>
+    <string name="chat_archived">Archived</string>
+    <string name="chat_archive">Archive</string>
+    <string name="chat_unarchive">Unarchive</string>
+    <string name="chat_locked">Locked chats</string>
+    <string name="chat_lock">Lock on this device</string>
+    <string name="chat_unlock">Remove chat lock</string>
+    <string name="chat_verify">Confirm your identity to access locked chats on this device</string>
+    <string name="chat_favorites">Favorites</string>
+    <string name="chat_star">Add to favorites</string>
+    <string name="chat_unstar">Remove from favorites</string>
+    <string name="chat_recents">Recent searches</string>
+    <string name="chat_clear_recent">Clear all</string>
+    <string name="chat_menu">Chat options</string>
+    <string name="chat_empty_folder">No chats here yet</string>
+</resources>

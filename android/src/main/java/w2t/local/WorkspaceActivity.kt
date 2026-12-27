@@ -59,6 +59,11 @@ class WorkspaceActivity : FragmentActivity() {
     private val cloud get() = sessions.cloud
     private val chats by viewModels<ChatSession>()
 
+    override fun onStop() {
+        chats.leaveLocked()
+        super.onStop()
+    }
+
     override fun onStart() {
         super.onStart()
         cloud.google.request()
@@ -124,9 +129,10 @@ class WorkspaceActivity : FragmentActivity() {
             val prefs = stored.copy(language = effectiveLanguage(language, system.locales.toLanguageTags()))
             var securePages by remember { mutableIntStateOf(0) }
             var secureWindow by remember { mutableStateOf(false) }
-            LaunchedEffect(prefs.blockScreenCapture, prefs.appLockEnabled, securePages) {
+            val privateChat = chats.folders.folder == ChatFolder.LOCKED
+            LaunchedEffect(prefs.blockScreenCapture, prefs.appLockEnabled, securePages, privateChat) {
                 val flag = WindowManager.LayoutParams.FLAG_SECURE
-                if (securePages > 0 || prefs.blockScreenCapture || prefs.appLockEnabled) window.addFlags(flag) else window.clearFlags(flag)
+                if (privateChat || securePages > 0 || prefs.blockScreenCapture || prefs.appLockEnabled) window.addFlags(flag) else window.clearFlags(flag)
                 secureWindow = (window.attributes.flags and flag) != 0
             }
             val state = AppUiState(

@@ -11,7 +11,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import com.drdisagree.teledrive.presentation.search.DriveSearchField
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.drdisagree.teledrive.presentation.platform.LocalDeviceOwnerGate
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.*
@@ -37,6 +42,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.drdisagree.teledrive.presentation.components.glass.GlassModalBottomSheet
 
@@ -88,10 +94,45 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
     val searchFocus = remember { FocusRequester() }
     var detail by remember(cloud.bound) { mutableStateOf<String?>(null) }
 
-    val visibleRecords = remember(vm.records, cloud.revision) { vm.records.filter(vm.library::isVisible) }
+    val folders = vm.folders
+    val folder = folders.folder
+    val home = folder == ChatFolder.HOME
+    val gate = LocalDeviceOwnerGate.current
+    val verify = tr(R.string.chat_verify)
+    val lockedLabel = tr(R.string.chat_locked)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    var actions by remember(folder) { mutableStateOf<String?>(null) }
+    val all = remember(vm.records, cloud.revision) { vm.records.filter(vm.library::isVisible) }
+    val visibleRecords = remember(all, folders.locked, folders.archived, folder) {
+        all.filter { folders.includes(it.conversationId) }
+    }
+    val archiveCount = remember(all, folders.locked, folders.archived) {
+        all.count { it.conversationId in folders.archived && it.conversationId !in folders.locked }
+    }
+    DisposableEffect(vm) { onDispose { vm.leaveLocked() } }
+    fun authenticate(confirmed: () -> Unit) {
+        gate.require(lockedLabel, verify, { reason ->
+            if (reason != null) android.widget.Toast.makeText(context, reason, android.widget.Toast.LENGTH_LONG).show()
+        }) {
+            if (scope.isActive && owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) confirmed()
+        }
+    }
     var byName by rememberSaveable { mutableStateOf(false) }
     var pendingOnly by rememberSaveable { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
+    fun navigate(target: ChatFolder) {
+        vm.clearSearch()
+        vm.groupTab = null
+        pendingOnly = false
+        folders.enter(target)
+    }
+    LaunchedEffect(folder, vm.groupTab, folders.favorites, vm.searchOpen, folders.kind, query) {
+        if (vm.current == null && (conversationList.firstVisibleItemIndex != 0 || conversationList.firstVisibleItemScrollOffset != 0))
+            conversationList.scrollToItem(0)
+    }
     // Cloud progress can refresh record metadata many times without changing any searchable field.
     val searchable = remember(visibleRecords) {
         visibleRecords.map { record ->
@@ -125,17 +166,23 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
             }.mapTo(hashSetOf()) { it.conversationId }
         }
     }
-    val groupTab = vm.groupTab ?: (groups.isNotEmpty() && groups.size == visibleRecords.size)
-    val shown = remember(matches, groups, groupTab, vm.splitChats) {
-        if (!vm.splitChats) matches else matches.filter { (it.conversationId in groups) == groupTab }
+    val groupTab = vm.groupTab.takeIf { vm.splitChats }
+    val kind = folders.kind
+    val shown = remember(matches, groups, groupTab, folders.favorites, folders.starred, vm.searchOpen, kind) {
+        if (vm.searchOpen) matches.filter { kind == null || kind.matches(it) }
+        else matches.filter {
+            (!folders.favorites || it.conversationId in folders.starred) &&
+                (groupTab == null || (it.conversationId in groups) == groupTab)
+        }
     }
     var showTrash by rememberSaveable { mutableStateOf(false) }
-    val trash = remember(vm.trashed, cloud.revision) {
-        vm.trashed.filter(vm.library::showInTrash)
+    val trash = remember(vm.trashed, cloud.revision, folders.locked) {
+        vm.trashed.filter { it.conversationId !in folders.locked && vm.library.showInTrash(it) }
     }
+    BackHandler(!home && vm.current == null) { navigate(ChatFolder.HOME) }
     BackHandler(showTrash) { showTrash = false }
     val current = vm.current
-    val snap = current?.takeIf { !it.saved || visibleRecords.any { record -> record.conversationId == it.conversationId } }
+    val snap = current?.takeIf { !it.saved || all.any { record -> record.conversationId == it.conversationId && folders.accessible(it.conversationId) } }
     LaunchedEffect(current, cloud.revision) {
         if (current?.saved == true && snap == null) vm.close(false)
     }
@@ -146,11 +193,17 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
             showTrash = false
             vm.clearSearch()
             pendingOnly = false
+            folders.favorites = false
+            if (vm.sources.isNotEmpty() && vm.review == null) navigate(ChatFolder.HOME)
         }
     }
     LaunchedEffect(vm.imported, visibleRecords, shown, vm.busy, snap) {
         val id = vm.imported ?: return@LaunchedEffect
-        if (vm.splitChats && visibleRecords.any { it.conversationId == id } && groupTab != (id in groups)) {
+        if (!folders.includes(id)) {
+            vm.imported = null
+            return@LaunchedEffect
+        }
+        if (groupTab != null && visibleRecords.any { it.conversationId == id } && groupTab != (id in groups)) {
             vm.groupTab = id in groups
             return@LaunchedEffect
         }
@@ -185,37 +238,59 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
     }
     GlassScaffold(topBar = {
         if (library && vm.searchOpen) {
-            ArchiveTopBar(
-                navigationIcon = {
-                    ArchiveNavigationButton(onClick = vm::clearSearch) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
-                    }
-                },
-                title = {
-                    SearchWithFilter({ options = true }) {
-                        DriveSearchField(query, { vm.query = it }, tr(R.string.cp_library_search),
-                            Modifier.weight(1f).focusRequester(searchFocus))
-                    }
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp)) {
+                SearchWithFilter({ options = true }) {
+                    TextField(query, { vm.query = it },
+                        modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                        shape = CircleShape, singleLine = true,
+                        placeholder = { Text(tr(R.string.cp_library_search), maxLines = 1) },
+                        leadingIcon = {
+                            IconButton(onClick = vm::clearSearch) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
+                            }
+                        },
+                        trailingIcon = if (query.isEmpty()) null else { {
+                            IconButton(onClick = { vm.query = "" }) { Icon(Icons.Rounded.Close, tr(R.string.w_clear)) }
+                        } },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
                     LaunchedEffect(Unit) { searchFocus.requestFocus() }
                 }
-            )
+                SearchFilters(folders)
+            }
         } else if (snap == null && !history) ArchiveTopBar(
             navigationIcon = {
-                if (showTrash) ArchiveNavigationButton(onClick = { showTrash = false }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
-                } else if (vm.choices.isNotEmpty()) ArchiveNavigationButton(onClick = { vm.cancelChoice() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
-                }
+                if (showTrash || vm.choices.isNotEmpty() || !home) ArchiveNavigationButton(onClick = {
+                    when {
+                        showTrash -> showTrash = false
+                        vm.choices.isNotEmpty() -> vm.cancelChoice()
+                        else -> navigate(ChatFolder.HOME)
+                    }
+                }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back)) }
             },
-            title = { Text(tr(if (showTrash) R.string.w_chat_trash else R.string.w_chats),
-                maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                if (home && !showTrash && library) Text("W2T", color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
+                else Text(tr(when {
+                    showTrash -> R.string.w_chat_trash
+                    folder == ChatFolder.ARCHIVED -> R.string.chat_archived
+                    folder == ChatFolder.LOCKED -> R.string.chat_locked
+                    else -> R.string.w_chats
+                }), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             actions = {
-                if (library && !showTrash && trash.isNotEmpty()) IconButton(onClick = { showTrash = true }) {
-                    Icon(Icons.Rounded.DeleteOutline, tr(R.string.w_chat_trash))
-                }
-                if (library && !showTrash && visibleRecords.isNotEmpty()) {
-                    if (accountAction != null) IconButton(onClick = openAccount) {
-                        Icon(Icons.Rounded.AccountCircle, tr(accountAction))
+                if (library && !showTrash && home) Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, tr(R.string.chat_menu)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(tr(R.string.v5_import)) },
+                            onClick = { menu = false; chooseSource = true })
+                        if (accountAction != null) DropdownMenuItem(text = { Text(tr(accountAction)) },
+                            onClick = { menu = false; openAccount() })
+                        if (trash.isNotEmpty()) DropdownMenuItem(text = { Text(tr(R.string.w_chat_trash)) },
+                            onClick = { menu = false; showTrash = true })
                     }
                 }
             }
@@ -299,62 +374,69 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                             } })
                     }
                 }
-                visibleRecords.isEmpty() && vm.busy -> Unit
-                visibleRecords.isEmpty() -> EmptyChats(
+                all.isEmpty() && vm.busy -> Unit
+                all.isEmpty() && home -> EmptyChats(
                     connection, LocalLoginOnline.current, cloud.busy, cloud.waitingForNetwork, cloud.status,
                     onImport = { chooseSource = true }, openAccount = openAccount,
                     google = cloud.google
                 )
                 else -> {
-                    if (vm.splitChats) {
-                        val groupCount = remember(matches, groups) { matches.count { it.conversationId in groups } }
-                        PrimaryTabRow(selectedTabIndex = if (groupTab) 1 else 0) {
-                            Tab(selected = !groupTab, onClick = { vm.groupTab = false },
-                                text = { Text(tr(R.string.chat_people_tab, matches.size - groupCount)) })
-                            Tab(selected = groupTab, onClick = { vm.groupTab = true },
-                                text = { Text(tr(R.string.chat_groups_tab, groupCount)) })
-                        }
-                    }
-                    LazyColumn(state = conversationList, verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 80.dp + 24.dp)) {
+                    val recentOnly = vm.searchOpen && query.isBlank() && kind == null && !pendingOnly
+                    LazyColumn(state = conversationList, verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(bottom = 104.dp)) {
                         item {
                             Column {
-                                if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
-                                if (!vm.searchOpen) SearchWithFilter({ options = true }) {
-                                    Surface(onClick = { vm.searchOpen = true },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                        shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                        Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(Icons.Rounded.Search, null)
-                                            Spacer(Modifier.width(12.dp))
-                                            Text(tr(R.string.cp_library_search))
+                                if (!vm.searchOpen) {
+                                    SearchWithFilter({ options = true }) {
+                                        val placeholder = tr(R.string.cp_library_search)
+                                        Surface(onClick = { vm.searchOpen = true },
+                                            modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                                .semantics { contentDescription = placeholder },
+                                            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Icon(Icons.Rounded.Search, null)
+                                                Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                     }
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.v5_results, shown.size, shown.size) + if (pendingOnly) " · " + tr(R.string.w_pending_only) else "",
-                                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f).padding(12.dp))
-                                }
+                                    HomeFilters(vm, matches, groups)
+                                    if (home) {
+                                        FolderAction(R.string.chat_locked, Icons.Rounded.Lock) {
+                                            authenticate { navigate(ChatFolder.LOCKED) }
+                                        }
+                                        FolderAction(R.string.chat_archived, Icons.Rounded.Archive, archiveCount) {
+                                            navigate(ChatFolder.ARCHIVED)
+                                        }
+                                        if (releaseUpdates) UpdatePermissionRow(suggestion = true)
+                                    }
+                                } else if (recentOnly) RecentChats(vm, matches)
+                                if (pendingOnly) Text(tr(R.string.w_pending_only), Modifier.padding(8.dp))
                             }
                         }
+                        if (recentOnly) return@LazyColumn
                         if (searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                         else if (result?.incomplete == true) item { Text(tr(R.string.f_search_incomplete)) }
+                        else if (shown.isEmpty() && visibleRecords.isEmpty() && !vm.searchOpen) item {
+                            Text(tr(R.string.chat_empty_folder), Modifier.padding(16.dp))
+                        }
                         else if (shown.isEmpty()) item {
                             com.drdisagree.teledrive.presentation.components.EmptyState(
                                 icon = Icons.Rounded.SearchOff,
                                 title = tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats),
-                                actionLabel = tr(if (vm.splitChats && matches.isNotEmpty())
-                                    R.string.chat_other_tab else R.string.w_clear),
+                                actionLabel = tr(R.string.w_clear),
                                 onAction = {
-                                    if (vm.splitChats && matches.isNotEmpty()) vm.groupTab = !groupTab
-                                    else { pendingOnly = false; vm.clearSearch() }
+                                    pendingOnly = false
+                                    vm.groupTab = null
+                                    folders.favorites = false
+                                    vm.clearSearch()
                                 })
                         }
                         items(shown, key = { it.conversationId }) { r ->
                             val hit = result?.hits?.get(r.conversationId)
                             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                                .clickable { vm.readConversation(r, hit) },
+                                .combinedClickable(onLongClickLabel = tr(R.string.chat_menu),
+                                    onLongClick = { actions = r.conversationId }, onClick = { vm.readConversation(r, hit) }),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
@@ -394,7 +476,11 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                                         timeZone = java.util.TimeZone.getTimeZone(r.zone())
                                     }.format(Date(last)).let(::ltrValue) else tr(R.string.chat_date_fallback),
                                         style=MaterialTheme.typography.labelSmall)
-                                    ChatStatusAction(vm, r) { detail = r.conversationId }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (r.conversationId in folders.starred) Icon(Icons.Rounded.Star,
+                                            tr(R.string.chat_favorites), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                        ChatStatusAction(vm, r) { detail = r.conversationId }
+                                    }
                                 }
                             }
                         }
@@ -402,7 +488,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                 }
             }
         }
-        if (library && !showTrash && visibleRecords.isNotEmpty() && !vm.searchOpen) {
+        if (library && home && !showTrash && all.isNotEmpty() && !vm.searchOpen) {
             ExtendedFloatingActionButton(onClick = { chooseSource = true },
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding()
                     .padding(bottom = LocalBottomBarInset.current + 24.dp, end = 16.dp),
@@ -411,7 +497,23 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         }
     }
     if (snap == null) {
-        vm.review?.takeIf(vm::ownsReview)?.let { IdentityComparison(vm, it) }
+        visibleRecords.firstOrNull { it.conversationId == actions }?.let { r ->
+            ChatActions(r, folders, { actions = null }) {
+                authenticate {
+                    folders.changeLock(r.conversationId)
+                    if (folder == ChatFolder.LOCKED) navigate(ChatFolder.HOME)
+                    else if (vm.searchOpen) vm.clearSearch()
+                }
+            }
+        }
+        vm.review?.takeIf(vm::ownsReview)?.let { review ->
+            if (review.candidates.any { !folders.accessible(it.record.conversationId) }) {
+                AlertDialog(onDismissRequest = vm::cancelReview,
+                    title = { Text(lockedLabel) }, text = { Text(verify) },
+                    confirmButton = { TextButton({ authenticate { navigate(ChatFolder.LOCKED) } }) { Text(lockedLabel) } },
+                    dismissButton = { TextButton(vm::cancelReview) { Text(tr(R.string.w_cancel)) } })
+            } else IdentityComparison(vm, review)
+        }
         visibleRecords.firstOrNull { it.conversationId == detail }?.let { record ->
             ChatBackupDialog(vm, record) { detail = null }
         }

@@ -185,15 +185,18 @@ internal fun MediaLibrary(
         catch (_: Exception) { error = R.string.f_remote_error }
         finally { loading = false }
     }
-    val records = remember(vm.records, vm.trashed, cloud.revision) {
-        vm.records.filter(vm.library::isVisible) + vm.trashed.filter {
+    val records = remember(vm.records, vm.trashed, cloud.revision, vm.folders.locked, vm.folders.folder, initialFolder) {
+        (vm.records.filter(vm.library::isVisible) + vm.trashed.filter {
             vm.library.isInVisibleTrash(it) && vm.library.isRetained(it.conversationId)
+        }).filter {
+            it.conversationId !in vm.folders.locked ||
+                (initialFolder == it.conversationId && vm.folders.folder == ChatFolder.LOCKED)
         }
     }
     val folder = records.firstOrNull { it.conversationId == folderId }
     var allFiles by rememberSaveable { mutableStateOf(false) }
     val atRoot = folderId == null && !searching && !allFiles && !trash
-    val trashed = remember(vm.trashed, drive) { vm.trashed.filter(vm.library::showInTrash) }
+    val trashed = remember(vm.trashed, drive, vm.folders.locked) { vm.trashed.filter { it.conversationId !in vm.folders.locked && vm.library.showInTrash(it) } }
     val available = remember(data, records) {
         val ids = records.mapTo(mutableSetOf()) { it.conversationId }
         data.rows.filter { it.chat?.conversationId in ids }

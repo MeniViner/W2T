@@ -1,0 +1,16 @@
+<resources>
+    <string name="chat_archived">ארכיון</string>
+    <string name="chat_archive">העברה לארכיון</string>
+    <string name="chat_unarchive">הוצאה מהארכיון</string>
+    <string name="chat_locked">שיחות נעולות</string>
+    <string name="chat_lock">נעילה במכשיר הזה</string>
+    <string name="chat_unlock">הסרת נעילת השיחה</string>
+    <string name="chat_verify">יש לאמת את הזהות כדי לגשת לשיחות נעולות במכשיר הזה</string>
+    <string name="chat_favorites">מועדפים</string>
+    <string name="chat_star">הוספה למועדפים</string>
+    <string name="chat_unstar">הסרה מהמועדפים</string>
+    <string name="chat_recents">חיפושים אחרונים</string>
+    <string name="chat_clear_recent">ניקוי הכול</string>
+    <string name="chat_menu">אפשרויות שיחה</string>
+    <string name="chat_empty_folder">עדיין אין כאן שיחות</string>
+</resources>

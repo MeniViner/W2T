@@ -52,12 +52,16 @@ class ConversationSearchInstrumentedTest {
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.waitUntil(10_000) { ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(hasSetTextAction()).assertTextContains(phrase)
+        ui.onNode(hasSetTextAction()).performTextClearance()
+        ui.waitUntil(5000) { ui.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(ui.activity.getString(R.string.chat_clear_recent)).performClick()
+        ui.onNodeWithText(title).assertDoesNotExist()
     }
 
     @After fun removeOnlyThisFixture() {
-        val record = Library(app).records().firstOrNull { it.conversationId == id && it.title == title } ?: return
+        val record = Library(app).records().firstOrNull { it.title == title } ?: return
         check(Library(app).owner(record) == null)
         record.dir.deleteRecursively()
-        prefs.edit().remove("before-setup/$id").commit()
+        prefs.edit().remove("before-setup/${record.conversationId}").commit()
     }
 }

@@ -17,6 +17,42 @@ import w2t.cloud.fullHash
 class ChatTypesRouteTest {
     @get:Rule val ui = createAndroidComposeRule<WorkspaceActivity>()
 
+    @Test fun locksOverrideArchiveAndRecentAcrossRestarts() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        check(app.packageName == "com.menis10tec.w2t.qa")
+        val id = UUID.randomUUID().toString()
+        val folders = ChatFolders(app)
+        folders.rememberHit(id)
+        folders.archive(id)
+        folders.enter(ChatFolder.ARCHIVED)
+        assertTrue(folders.includes(id))
+        folders.changeLock(id)
+        try {
+            assertFalse(folders.includes(id))
+            assertFalse(folders.accessible(id))
+            assertFalse(id in folders.recent)
+            folders.enter(ChatFolder.LOCKED)
+            assertTrue(folders.includes(id))
+            folders.rememberHit(id)
+            val cold = ChatFolders(app)
+            assertFalse(cold.includes(id))
+            assertFalse(cold.accessible(id))
+            assertFalse(id in cold.recent)
+        } finally {
+            folders.changeLock(id)
+            folders.archive(id)
+        }
+    }
+
+    @Test fun attachmentChipsMatchRealExportPaths() {
+        val record = Record(File("synthetic"), org.json.JSONObject().put("paths",
+            org.json.JSONArray(listOf("Media/IMG.JPG", "clip.mp4", "voice.opus"))))
+        assertTrue(SearchKind.PHOTOS.matches(record))
+        assertTrue(SearchKind.VIDEOS.matches(record))
+        assertTrue(SearchKind.SOUND.matches(record))
+        assertFalse(SearchKind.DOCUMENTS.matches(record))
+    }
+
     @Test fun tabsAndConversationOverrideUseDistinctSenders() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         check(app.packageName == "com.menis10tec.w2t.qa")
@@ -58,10 +94,34 @@ class ChatTypesRouteTest {
             filter.performClick()
             waitFor(hasText(label))
             click(ui.activity.getString(R.string.v5_apply))
+            ui.onNodeWithText(group.title).assertIsDisplayed()
+            ui.onNodeWithText(ui.activity.getString(R.string.w_all)).assertIsSelected()
+            click(ui.activity.getString(R.string.chat_people_tab, 1))
             ui.onNodeWithText(group.title).assertDoesNotExist()
             click(ui.activity.getString(R.string.chat_groups_tab, 1))
             waitFor(hasText(group.title))
             ui.onNodeWithText(personal.title).assertDoesNotExist()
+            click(ui.activity.getString(R.string.w_all))
+            fun longPress() = ui.onNodeWithText(personal.title).performTouchInput { longClick() }
+            longPress()
+            click(ui.activity.getString(R.string.chat_archive))
+            ui.onNodeWithText(personal.title).assertDoesNotExist()
+            click(ui.activity.getString(R.string.chat_archived))
+            waitFor(hasText(personal.title))
+            ui.onNodeWithText(group.title).assertDoesNotExist()
+            longPress()
+            click(ui.activity.getString(R.string.chat_unarchive))
+            ui.onNodeWithText(personal.title).assertDoesNotExist()
+            ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor(hasText(group.title))
+            longPress()
+            click(ui.activity.getString(R.string.chat_star))
+            click(ui.activity.getString(R.string.chat_favorites))
+            ui.onNodeWithText(personal.title).assertIsDisplayed()
+            ui.onNodeWithText(group.title).assertDoesNotExist()
+            longPress()
+            click(ui.activity.getString(R.string.chat_unstar))
+            click(ui.activity.getString(R.string.w_all))
             click(group.title)
             waitFor(hasTestTag("reader-details"))
             waitFor(hasText(ui.activity.getString(R.string.reader_empty_export)))

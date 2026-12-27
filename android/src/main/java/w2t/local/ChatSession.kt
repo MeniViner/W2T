@@ -26,7 +26,19 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
     private var readerJob: Job? = null
     private var indexing: Job? = null
 
+    val folders = ChatFolders(app)
+
+    fun leaveLocked() {
+        if (folders.folder != ChatFolder.LOCKED) return
+        readerJob?.cancel()
+        if (current?.conversationId in folders.locked) close(false)
+        folders.enter(ChatFolder.HOME)
+        groupTab = null
+        clearSearch()
+    }
+
     fun clearSearch() {
+        folders.kind = null
         query = ""
         searchOpen = false
     }
@@ -48,10 +60,11 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
         readerJob = viewModelScope.launch {
             try {
                 val chat = withContext(Dispatchers.IO) { library.openForReading(record) }
-                if (token != generation || !library.isVisible(record)) return@launch
+                if (token != generation || !library.isVisible(record) || !folders.accessible(record.conversationId)) return@launch
                 if (hit != null) check(chat.hash == hit.revision && (hit.row == null || hit.row in chat.messages.indices))
                 readerPosition = null
                 searchAnchor = hit?.row
+                if (searchOpen) folders.rememberHit(record.conversationId)
                 current = chat
                 warmSearch(chat)
             } catch (e: CancellationException) { throw e }
@@ -77,6 +90,7 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
 
     fun changeSplitChats(enabled: Boolean) {
         splitChats = enabled
+        groupTab = null
         prefs.edit().putBoolean("split-chats", enabled).apply()
     }
 
@@ -92,6 +106,7 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
             if (choice == null) remove(key) else putBoolean(key, choice)
         }.apply()
         typeOverrides[id] = choice
+        folders.favorites = false
         groupTab = choice ?: automatic
     }
 
@@ -119,6 +134,7 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
             if (observedBinding != binding || previousGoogle != google) {
                 previousGoogle = google
                 observedBinding = binding
+                leaveLocked()
                 generation++
                 readerJob?.cancel()
                 indexing?.cancel()
