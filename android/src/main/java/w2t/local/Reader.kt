@@ -389,6 +389,9 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
         produceState<ReaderIndex?>(null) { value = withContext(Dispatchers.IO) { ReaderIndex.read(s.messages) } }
     }
     val participants = metadata?.participants.orEmpty()
+    val automaticGroup = remember(participants) { w2t.chat.isGroupChat(participants) }
+    val groupChoice = vm.groupOverride(id)
+    val isGroup = groupChoice ?: automaticGroup
     var self by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(id, s.title, participants) {
         if (participants.isNotEmpty()) self = withContext(Dispatchers.IO) { vm.library.selfName(id, s.title, participants) }
@@ -751,7 +754,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                 val groupPos = result?.groups?.getOrNull(pos) ?: GroupPosition.SINGLE
                 val prior = if (pos > 0) s.messages[visible[pos - 1]] else null
                 val newDay = prior == null || dates.day(prior) != dates.day(m)
-                val showSenderName = participants.size > 2 && !mine && !system && (newDay || groupPos == GroupPosition.SINGLE || groupPos == GroupPosition.FIRST)
+                val showSenderName = isGroup && !mine && !system && (newDay || groupPos == GroupPosition.SINGLE || groupPos == GroupPosition.FIRST)
                 val timestamp = if (!system) dates.time(m) else null
 
                 // Date separator
@@ -771,7 +774,11 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                 val toggle = { selected = if (checked) selected - i else selected + i }
 
                 // Message body text (without attachment reference)
-                val body = remember(s.hash, i) { extractBodyText(m, file) }
+                val body = remember(m, file) {
+                    extractBodyText(m, file).ifBlank {
+                        if (file == null && reason == 0) m.text.ifBlank { m.attachment.orEmpty() } else ""
+                    }
+                }
                 val long = body.length > 1400
                 var expanded by remember(i) { mutableStateOf(false) }
 
@@ -844,7 +851,10 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
 
                             // Missing attachment indicator
                             if (reason != 0) MissingAttachment(reason)
-                            else if (file == null && body.isBlank()) MissingAttachment(R.string.reader_missing_row)
+                            else if (file == null && body.isBlank()) {
+                                Text(tr(R.string.reader_empty_export), style = MaterialTheme.typography.bodyMedium,
+                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                            }
 
                         }
                     }
@@ -944,6 +954,11 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
         ConversationDetails(vm, s, participants, detailsState, ::leaveDetails, ::goToMessage,
             onBackup = { dialog = "backup" }) {
             SettingsGroup {
+                add {
+                    SettingsClickRow(tr(R.string.chat_type), { dialog = "chat-type" },
+                        subtitle = tr(if (isGroup) R.string.chat_group else R.string.chat_person),
+                        icon = if (isGroup) Icons.Rounded.Group else Icons.Rounded.Person)
+                }
                 add { SettingsClickRow(tr(R.string.w_choose_name), { dialog = "identity" },
                     subtitle = self, icon = Icons.Rounded.Person) }
                 add(visible = media || references.isNotEmpty()) {
@@ -1042,6 +1057,25 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                 TextButton(onClick = close) { Text(tr(R.string.w_cancel)) }
             }) { DatePicker(state = picker) }
         }
+        "chat-type" -> GlassAlertDialog(onDismissRequest = close,
+            title = { Text(tr(R.string.chat_type)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(tr(R.string.chat_type_hint), style = MaterialTheme.typography.bodyMedium)
+                    FilterRadio(tr(R.string.chat_auto), groupChoice == null) {
+                        vm.changeGroup(id, null, automaticGroup)
+                        close()
+                    }
+                    FilterRadio(tr(R.string.chat_person), groupChoice == false) {
+                        vm.changeGroup(id, false, automaticGroup)
+                        close()
+                    }
+                    FilterRadio(tr(R.string.chat_group), groupChoice == true) {
+                        vm.changeGroup(id, true, automaticGroup)
+                        close()
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = close) { Text(tr(R.string.w_cancel)) } })
         "identity" -> GlassAlertDialog(onDismissRequest = close,
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {

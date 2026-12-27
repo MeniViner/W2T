@@ -50,6 +50,8 @@ internal fun ChatPreferences(vm: ChatSession) {
     SettingsGroup(tr(R.string.w_chats)) {
         add { SettingsClickRow(tr(R.string.v5_name), { editName = true }, preferred.ifBlank { tr(R.string.v5_hint) },
             icon = Icons.Rounded.Person) }
+        add { SettingsSwitchRow(tr(R.string.chat_split), vm.splitChats, vm::changeSplitChats,
+            icon = Icons.Rounded.Group) }
         add { SettingsSwitchRow(tr(R.string.chat_downloads), downloads, {
             downloads = it
             prefs.edit().putBoolean("downloads",it).apply()

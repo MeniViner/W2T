@@ -70,6 +70,31 @@ internal class ChatSession(app: Application) : AndroidViewModel(app) {
     lateinit var cloud: w2t.cloud.CloudSession
     val app get() = getApplication<Application>()
     private val prefs get() = app.getSharedPreferences("chat.import",0)
+    var splitChats by mutableStateOf(prefs.getBoolean("split-chats", true))
+        private set
+    var groupTab by mutableStateOf<Boolean?>(null)
+    private val typeOverrides = mutableStateMapOf<String, Boolean?>()
+
+    fun changeSplitChats(enabled: Boolean) {
+        splitChats = enabled
+        prefs.edit().putBoolean("split-chats", enabled).apply()
+    }
+
+    fun groupOverride(id: String): Boolean? {
+        if (id in typeOverrides) return typeOverrides[id]
+        val key = "group/$id"
+        return if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+    }
+
+    fun changeGroup(id: String, choice: Boolean?, automatic: Boolean) {
+        val key = "group/$id"
+        prefs.edit().apply {
+            if (choice == null) remove(key) else putBoolean(key, choice)
+        }.apply()
+        typeOverrides[id] = choice
+        groupTab = choice ?: automatic
+    }
+
     var busy by mutableStateOf(false)
     var problem by mutableIntStateOf(R.string.w_problem)
     var importing by mutableStateOf(false)

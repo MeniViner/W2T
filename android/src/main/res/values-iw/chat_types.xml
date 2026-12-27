@@ -1,0 +1,12 @@
+<resources>
+    <string name="chat_people_tab">אנשים · %1$d</string>
+    <string name="chat_groups_tab">קבוצות · %1$d</string>
+    <string name="chat_other_tab">מעבר ללשונית השנייה</string>
+    <string name="chat_type">סוג השיחה</string>
+    <string name="chat_group">קבוצה</string>
+    <string name="chat_person">שיחה אישית</string>
+    <string name="chat_auto">זיהוי אוטומטי</string>
+    <string name="chat_type_hint">בזיהוי אוטומטי שיחה עם שלושה שולחים שונים ומעלה תופיע בקבוצות.</string>
+    <string name="chat_split">חלוקה לאנשים ולקבוצות</string>
+    <string name="reader_empty_export">אין תוכן בשורה זו בייצוא</string>
+</resources>

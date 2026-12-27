@@ -14,4 +14,5 @@
     <string name="identity_file_conflict">The files linked to the same message have different contents.</string>
     <string name="identity_clock_conflict">The time zone or date order differs. Check your import settings.</string>
     <string name="identity_unreliable">The message order has no unique match. Cancel or keep the export separate.</string>
+    <string name="identity_fill_text">Empty messages will be filled from the new export. Existing text will be kept.</string>
 </resources>

@@ -32,6 +32,17 @@ class TextOverlapTest {
         assertEquals(old.single(), entry.message)
     }
 
+    @Test fun countsDistinctSendersIncludingTheOwner() {
+        assertFalse(isGroupChat(listOf("Dana", "Dana", "", "Noa")))
+        assertFalse(isGroupChat(listOf("+1 202-555-0147", "+12025550147", "Noa")))
+        assertTrue(isGroupChat(listOf("Dana", "Noa", "Me")))
+    }
+
+    @Test fun ambiguousBlankWithinTheSameMinuteIsNotReplaced() {
+        val old = listOf(row("a"), row(""), row("b"))
+        assertNull(textOverlap(old, listOf(row("a"), row("x"), row("b")), true))
+    }
+
     @Test fun gapsRespectChronologyAndKeepBothSources() {
         val a = row("a")
         val b = row("b", 4)

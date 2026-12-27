@@ -1110,7 +1110,8 @@ internal class Library(
         } == true
         val evidence = alignment?.let { identityEvidence(existing.messages, s.messages, it) }
         // New text on either side of a recovered alignment always needs an explicit decision.
-        val strong = (textMatch == null || textMatch.incomingOnly == 0 && textMatch.previousOnly == 0) &&
+        val strong = (textMatch == null || textMatch.incomingOnly == 0 && textMatch.previousOnly == 0 &&
+            textMatch.entries.none { it.fromIncoming }) &&
             !conflict && evidence?.automatic == true && zoneCompatible &&
             existingSenders.intersect(incoming).isNotEmpty()
         // A single shared sender is commonly the archive owner. Different peers

@@ -108,7 +108,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         }.value
     }
     val searching = query.isNotBlank() && result == null
-    val shown = remember(visibleRecords, query, result, byName, pendingOnly, cloud.revision,
+    val matches = remember(visibleRecords, query, result, byName, pendingOnly, cloud.revision,
         vm.statusRevision, cloud.bound, cloud.currentUpload, cloud.transferStage, cloud.waitingForNetwork,
         cloud.status, cloud.busy, cloud.failedMedia) {
         val matches = visibleRecords.filter { record ->
@@ -117,6 +117,17 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         }
         if (byName) matches.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
         else matches.sortedByDescending { it.meta.optLong("last", it.created) }
+    }
+    val groups by remember(visibleRecords, vm) {
+        derivedStateOf {
+            visibleRecords.filter { record ->
+                vm.groupOverride(record.conversationId) ?: w2t.chat.isGroupChat(record.participants())
+            }.mapTo(hashSetOf()) { it.conversationId }
+        }
+    }
+    val groupTab = vm.groupTab ?: (groups.isNotEmpty() && groups.size == visibleRecords.size)
+    val shown = remember(matches, groups, groupTab, vm.splitChats) {
+        if (!vm.splitChats) matches else matches.filter { (it.conversationId in groups) == groupTab }
     }
     var showTrash by rememberSaveable { mutableStateOf(false) }
     val trash = remember(vm.trashed, cloud.revision) {
@@ -137,8 +148,12 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
             pendingOnly = false
         }
     }
-    LaunchedEffect(vm.imported, shown, vm.busy, snap) {
+    LaunchedEffect(vm.imported, visibleRecords, shown, vm.busy, snap) {
         val id = vm.imported ?: return@LaunchedEffect
+        if (vm.splitChats && visibleRecords.any { it.conversationId == id } && groupTab != (id in groups)) {
+            vm.groupTab = id in groups
+            return@LaunchedEffect
+        }
         val index = shown.indexOfFirst { it.conversationId == id }
         if (!vm.busy && snap == null && index >= 0) {
             conversationList.scrollToItem(index + 1)
@@ -288,85 +303,100 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     onImport = { chooseSource = true }, openAccount = openAccount,
                     google = cloud.google
                 )
-                else -> LazyColumn(state = conversationList, verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp + 24.dp)) {
-                    item {
-                        Column {
-                            if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
-                            if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Search, null)
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(tr(R.string.cp_library_search))
+                else -> {
+                    if (vm.splitChats) {
+                        val groupCount = remember(matches, groups) { matches.count { it.conversationId in groups } }
+                        PrimaryTabRow(selectedTabIndex = if (groupTab) 1 else 0) {
+                            Tab(selected = !groupTab, onClick = { vm.groupTab = false },
+                                text = { Text(tr(R.string.chat_people_tab, matches.size - groupCount)) })
+                            Tab(selected = groupTab, onClick = { vm.groupTab = true },
+                                text = { Text(tr(R.string.chat_groups_tab, groupCount)) })
+                        }
+                    }
+                    LazyColumn(state = conversationList, verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 80.dp + 24.dp)) {
+                        item {
+                            Column {
+                                if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
+                                if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Search, null)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(tr(R.string.cp_library_search))
+                                    }
                                 }
-                            }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text(androidx.compose.ui.res.pluralStringResource(R.plurals.v5_results, shown.size, shown.size) + if (pendingOnly) " · " + tr(R.string.w_pending_only) else "",
-                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f).padding(12.dp))
-                                FilledTonalButton({ options = true }) {
-                                    Icon(Icons.Rounded.Tune, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(tr(R.string.w_filters_sort))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.v5_results, shown.size, shown.size) + if (pendingOnly) " · " + tr(R.string.w_pending_only) else "",
+                                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f).padding(12.dp))
+                                    FilledTonalButton({ options = true }) {
+                                        Icon(Icons.Rounded.Tune, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(tr(R.string.w_filters_sort))
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    else if (result?.incomplete == true) item { Text(tr(R.string.f_search_incomplete)) }
-                    else if (shown.isEmpty()) item {
-                        com.drdisagree.teledrive.presentation.components.EmptyState(
-                            icon = Icons.Rounded.SearchOff,
-                            title = tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats),
-                            actionLabel = tr(R.string.w_clear),
-                            onAction = { pendingOnly = false; vm.clearSearch() })
-                    }
-                    items(shown, key = { it.conversationId }) { r ->
-                        val hit = result?.hits?.get(r.conversationId)
-                        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                            .clickable { vm.readConversation(r, hit) },
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium)
-                                val snippet = r.meta.optString("snippet")
-                                val description = if (!r.meta.optBoolean("snippetAttachment")) null else when (w2t.chat.mediaKind(snippet)) {
-                                    w2t.chat.MediaKind.PHOTO -> R.string.f_pictures
-                                    w2t.chat.MediaKind.VIDEO -> R.string.f_videos
-                                    w2t.chat.MediaKind.VOICE -> R.string.w_voice
-                                    w2t.chat.MediaKind.AUDIO -> R.string.f_sound
-                                    w2t.chat.MediaKind.DOCUMENT -> R.string.f_docs
-                                    w2t.chat.MediaKind.STICKER -> R.string.f_stickers
-                                    w2t.chat.MediaKind.GIF -> R.string.f_gifs
-                                    w2t.chat.MediaKind.UNKNOWN -> null
+                        if (searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                        else if (result?.incomplete == true) item { Text(tr(R.string.f_search_incomplete)) }
+                        else if (shown.isEmpty()) item {
+                            com.drdisagree.teledrive.presentation.components.EmptyState(
+                                icon = Icons.Rounded.SearchOff,
+                                title = tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats),
+                                actionLabel = tr(if (vm.splitChats && matches.isNotEmpty())
+                                    R.string.chat_other_tab else R.string.w_clear),
+                                onAction = {
+                                    if (vm.splitChats && matches.isNotEmpty()) vm.groupTab = !groupTab
+                                    else { pendingOnly = false; vm.clearSearch() }
+                                })
+                        }
+                        items(shown, key = { it.conversationId }) { r ->
+                            val hit = result?.hits?.get(r.conversationId)
+                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                                .clickable { vm.readConversation(r, hit) },
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleMedium)
+                                    val snippet = r.meta.optString("snippet")
+                                    val description = if (!r.meta.optBoolean("snippetAttachment")) null else when (w2t.chat.mediaKind(snippet)) {
+                                        w2t.chat.MediaKind.PHOTO -> R.string.f_pictures
+                                        w2t.chat.MediaKind.VIDEO -> R.string.f_videos
+                                        w2t.chat.MediaKind.VOICE -> R.string.w_voice
+                                        w2t.chat.MediaKind.AUDIO -> R.string.f_sound
+                                        w2t.chat.MediaKind.DOCUMENT -> R.string.f_docs
+                                        w2t.chat.MediaKind.STICKER -> R.string.f_stickers
+                                        w2t.chat.MediaKind.GIF -> R.string.f_gifs
+                                        w2t.chat.MediaKind.UNKNOWN -> null
+                                    }
+                                    val base = (hit?.excerpt ?: description?.let { tr(it) } ?: snippet).ifBlank {
+                                        tr(R.string.cp_files,r.meta.optJSONArray("media")?.length() ?: 0)
+                                    }
+                                    val uploading = cloud.currentUpload == r.conversationId
+                                    Column {
+                                        Text(if (uploading && cloud.totalCount > 0) base + " · " +
+                                            tr(R.string.backup_file_count,cloud.verifiedCount,cloud.totalCount) else base,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                                            maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        if (uploading && cloud.totalCount > 0) LinearProgressIndicator(
+                                            progress = { cloud.verifiedCount.toFloat()/cloud.totalCount.coerceAtLeast(1) },
+                                            modifier = Modifier.fillMaxWidth().padding(top=8.dp))
+                                    }
                                 }
-                                val base = (hit?.excerpt ?: description?.let { tr(it) } ?: snippet).ifBlank {
-                                    tr(R.string.cp_files,r.meta.optJSONArray("media")?.length() ?: 0)
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    val last = r.meta.optLong("last")
+                                    Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
+                                        timeZone = java.util.TimeZone.getTimeZone(r.zone())
+                                    }.format(Date(last)).let(::ltrValue) else tr(R.string.chat_date_fallback),
+                                        style=MaterialTheme.typography.labelSmall)
+                                    ChatStatusAction(vm, r) { detail = r.conversationId }
                                 }
-                                val uploading = cloud.currentUpload == r.conversationId
-                                Column {
-                                    Text(if (uploading && cloud.totalCount > 0) base + " · " +
-                                        tr(R.string.backup_file_count,cloud.verifiedCount,cloud.totalCount) else base,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            textDirection = androidx.compose.ui.text.style.TextDirection.Content),
-                                        maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    if (uploading && cloud.totalCount > 0) LinearProgressIndicator(
-                                        progress = { cloud.verifiedCount.toFloat()/cloud.totalCount.coerceAtLeast(1) },
-                                        modifier = Modifier.fillMaxWidth().padding(top=8.dp))
-                                }
-                            }
-                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                val last = r.meta.optLong("last")
-                                Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
-                                    timeZone = java.util.TimeZone.getTimeZone(r.zone())
-                                }.format(Date(last)).let(::ltrValue) else tr(R.string.chat_date_fallback),
-                                    style=MaterialTheme.typography.labelSmall)
-                                ChatStatusAction(vm, r) { detail = r.conversationId }
                             }
                         }
                     }
@@ -571,6 +601,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(top = 12.dp))
                         if (candidate.reviewedText) Text(tr(when {
+                            alignment.incomingOnly == 0 && alignment.entries.any { it.fromIncoming } -> R.string.identity_fill_text
                             alignment.incomingOnly == 0 -> R.string.identity_already_saved
                             else -> R.string.identity_keep_both
                         }), style = MaterialTheme.typography.bodyMedium)

@@ -1,0 +1,12 @@
+<resources>
+    <string name="chat_people_tab">People · %1$d</string>
+    <string name="chat_groups_tab">Groups · %1$d</string>
+    <string name="chat_other_tab">Switch tabs</string>
+    <string name="chat_type">Conversation type</string>
+    <string name="chat_group">Group</string>
+    <string name="chat_person">Personal chat</string>
+    <string name="chat_auto">Automatic</string>
+    <string name="chat_type_hint">Automatic puts conversations with three or more distinct senders in Groups.</string>
+    <string name="chat_split">Separate people and groups</string>
+    <string name="reader_empty_export">No content in this export row</string>
+</resources>

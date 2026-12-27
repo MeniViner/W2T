@@ -274,6 +274,18 @@ class LibraryInstrumentedTest {
         assertEquals(1, library.records().count { it.title == title })
     }
 
+    @Test fun reimportFillsTwoEmptyRowsWithoutDuplicatingOrErasingText() = runBlocking {
+        val complete = sevenLines.joinToString("\n")
+        val blank = complete.replace("הודעה 5", "").replace("הודעה 6", "")
+        val original = library.retain(read(plainText("empty.txt", blank)))
+        val staged = read(plainText("complete.txt", complete))
+        val match = (library.plan(staged) as ImportPlan.Review).candidates.single()
+        val merged = library.commitMerge(match.record, staged, requireNotNull(match.alignment))
+        assertEquals(original.conversationId, merged.conversationId)
+        assertEquals((0..6).map { "הודעה $it" }, textsOf(merged))
+        assertEquals(textsOf(merged), textsOf(library.retain(read(plainText("older.txt", blank)))))
+    }
+
     @Test fun sevenRowReviewKeepsBothDistinctMessagesAndSurvivesRestart() = runBlocking {
         val original = library.retain(read(plainText("original.txt", sevenLines.joinToString("\n"))))
         val changed = sevenLines.joinToString("\n").replace("הודעה 3", "עוד הודעה")

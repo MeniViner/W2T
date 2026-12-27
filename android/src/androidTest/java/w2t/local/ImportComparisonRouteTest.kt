@@ -25,7 +25,7 @@ class ImportComparisonRouteTest {
         val library = Library(context)
         val title = "Synthetic-" + UUID.randomUUID()
         fun chat(change: Boolean): Snapshot {
-            val dir = File(context.noBackupFilesDir, "staging/${UUID.randomUUID()}").apply { mkdirs() }
+            val dir = File(context.noBackupFilesDir, "staging/${UUID.randomUUID()}").canonicalFile.apply { mkdirs() }
             val content = (0..6).joinToString("\n") { i ->
                 val day = if (i < 3) 26 else 27
                 val sender = if (i % 2 == 0) "Dana" else "+1 202-555-0147"

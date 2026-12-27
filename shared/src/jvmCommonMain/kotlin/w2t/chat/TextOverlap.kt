@@ -43,6 +43,19 @@ fun textOverlap(old: List<ChatMessage>, fresh: List<ChatMessage>, sameClock: Boo
     val common = b.groupingBy { it }.eachCount().filterKeys { it in counts }
     if (common.any { (key, n) -> counts[key] != n }) return null
     if (common.keys.count { it.sender != null && it.body.isNotBlank() } < 2) return null
+    // A blank row can be filled only in an otherwise aligned sequence, and never
+    // when two messages from that sender share the same timestamp.
+    if (a.size == b.size && a.indices.all { k ->
+            a[k] == b[k] || (a[k].sender != null && a[k].sender == b[k].sender &&
+                a[k].instant == b[k].instant && a[k].body.isBlank() != b[k].body.isBlank())
+        }) {
+        val occurrences = a.groupingBy { it.sender to it.instant }.eachCount()
+        if (a.indices.any { a[it] != b[it] && occurrences[a[it].sender to a[it].instant] != 1 }) return null
+        return MergeResult(a.indices.map { k ->
+            val fill = a[k].body.isBlank() && b[k].body.isNotBlank()
+            MergedEntry(if (fill) fresh[k] else old[k], k, k, fill)
+        }, a.size, 0, 0, 0)
+    }
     val entries = ArrayList<MergedEntry>()
     var i = 0
     var j = 0
@@ -74,3 +87,12 @@ fun textOverlap(old: List<ChatMessage>, fresh: List<ChatMessage>, sameClock: Boo
 
 fun sameTextParticipants(old: Set<String>, fresh: Set<String>): Boolean =
     old.size == fresh.size && old.map(::senderKey).toSet() == fresh.map(::senderKey).toSet()
+
+/** System notices have no sender. A contact with two phone display formats counts once. */
+fun isGroupChat(senders: Collection<String>): Boolean {
+    val distinct = hashSetOf<String>()
+    for (sender in senders) {
+        if (sender.isNotBlank() && distinct.add(senderKey(sender)) && distinct.size > 2) return true
+    }
+    return false
+}

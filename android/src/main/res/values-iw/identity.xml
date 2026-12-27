@@ -14,4 +14,5 @@
     <string name="identity_file_conflict">לקבצים המשויכים לאותה הודעה יש תוכן שונה.</string>
     <string name="identity_clock_conflict">הייצוא והשיחה משתמשים באזורי זמן או בסדרי תאריך שונים. יש לבדוק את הגדרות הייבוא.</string>
     <string name="identity_unreliable">לא נמצאה התאמה חד־משמעית בסדר ההודעות. אפשר לבטל או לשמור את הייצוא בנפרד.</string>
+    <string name="identity_fill_text">התוכן החסר יושלם מהייצוא החדש. כל הטקסט הקיים יישמר.</string>
 </resources>
