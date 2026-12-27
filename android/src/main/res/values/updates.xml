@@ -1,4 +1,10 @@
 <resources>
+    <string name="up_channel">App update notifications</string>
+    <string name="up_available">W2T ⁦%1$s⁩ is available</string>
+    <string name="up_open">Tap to review the update</string>
+    <string name="up_later">Later</string>
+    <string name="up_on">On</string>
+    <string name="up_off">Off · Tap to enable</string>
     <string name="up_check">Check for updates</string>
     <string name="up_hint">Download %1$s from GitHub. If Android asks, allow updates from W2T and tap again to install.</string>
     <string name="up_failed">Update failed. Try again or open releases.</string>

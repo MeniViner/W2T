@@ -280,6 +280,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                 else -> LazyColumn(state = conversationList, contentPadding = PaddingValues(bottom = 104.dp)) {
                     item {
                         Column {
+                            if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
                             if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {

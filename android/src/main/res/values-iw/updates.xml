@@ -1,4 +1,10 @@
 <resources>
+    <string name="up_channel">התראות על עדכוני האפליקציה</string>
+    <string name="up_available">גרסת ⁦W2T %1$s⁩ זמינה</string>
+    <string name="up_open">לחצו לפרטי העדכון</string>
+    <string name="up_later">מאוחר יותר</string>
+    <string name="up_on">פעילות</string>
+    <string name="up_off">כבויות · לחצו להפעלה</string>
     <string name="up_check">בדיקת עדכונים</string>
     <string name="up_hint">הורדה מ־GitHub בגודל %1$s. אם Android מבקש הרשאה להתקנה מ־W2T, יש לאשר וללחוץ שוב להתקנה.</string>
     <string name="up_failed">העדכון נכשל. אפשר לנסות שוב או לפתוח את רשימת הגרסאות.</string>

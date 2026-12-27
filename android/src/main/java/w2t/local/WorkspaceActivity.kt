@@ -35,6 +35,7 @@ import org.koin.core.context.startKoin
 import w2t.drive.localFilesModule
 
 class OfflineApplication : Application(), coil3.SingletonImageLoader.Factory {
+    internal val updates by lazy { UpdateAlerts(this) }
     internal val archive by lazy { w2t.cloud.ArchiveSessions(this) }
     private val files by inject<com.drdisagree.teledrive.domain.repository.FileRepository>()
     override fun newImageLoader(context: coil3.PlatformContext) = localImages(context, files)
@@ -61,6 +62,13 @@ class WorkspaceActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         cloud.google.request()
+        if (releaseUpdates) {
+            val alerts = (application as OfflineApplication).updates
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { alerts.schedule() }
+                alerts.check()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -69,7 +77,11 @@ class WorkspaceActivity : FragmentActivity() {
     }
 
     private val incoming by viewModels<IncomingShares>()
-    private fun receive(input: Intent) = incoming.receive(input)
+    private fun receive(input: Intent) {
+        if (releaseUpdates && input.action == OPEN_UPDATE) {
+            lifecycleScope.launch { (application as OfflineApplication).updates.check(opened = true) }
+        } else incoming.receive(input)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,6 +192,9 @@ class WorkspaceActivity : FragmentActivity() {
                                 com.drdisagree.teledrive.presentation.navigation.LocalChatSettings provides prefsTab,
                                 com.drdisagree.teledrive.presentation.navigation.LocalReadingChat provides (chats.current != null)) {
                                 SharedDrive(state, pendingShare, chats, incoming)
+                                if (releaseUpdates && incoming.current == null && !chats.busy && chats.sources.isEmpty()) {
+                                    UpdatePrompt((application as OfflineApplication).updates)
+                                }
                             }
                         }
                     }

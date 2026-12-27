@@ -18,4 +18,22 @@ class AppUpdateTest {
         release.put("draft", false).getJSONArray("assets").getJSONObject(0).remove("digest")
         assertThrows(Exception::class.java) { availableUpdate(release, "0.1.0") }
     }
+
+    @Test fun automaticChecksAreThrottledAndSurviveClockRollback() {
+        val interval = java.util.concurrent.TimeUnit.HOURS.toMillis(12)
+        assertTrue(checkDue(0, 1))
+        assertTrue(checkDue(2, 1))
+        assertFalse(checkDue(1, interval))
+        assertTrue(checkDue(1, interval + 1))
+    }
+
+    @Test fun cachedReleasesAreValidatedAgainstCurrentInstall() {
+        val hash = "a".repeat(64)
+        assertNull(validatedUpdate("0.1.5", "0.1.5", 42, hash))
+        assertNull(validatedUpdate("0.1.4", "0.1.5", 42, hash))
+        assertThrows(Exception::class.java) { validatedUpdate("0.1.6/other", "0.1.5", 42, hash) }
+        assertThrows(Exception::class.java) { validatedUpdate("0.1.6", "0.1.5", 0, hash) }
+        assertThrows(Exception::class.java) { validatedUpdate("0.1.6", "0.1.5", 42, "bad") }
+        assertThrows(Exception::class.java) { availableUpdate(release.put("prerelease", true), "0.1.5") }
+    }
 }
