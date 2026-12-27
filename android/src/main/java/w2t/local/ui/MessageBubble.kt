@@ -1,5 +1,6 @@
 package w2t.local.ui
 
+import com.drdisagree.teledrive.presentation.theme.outgoingTimeColor
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,7 +122,11 @@ fun MessageBubble(
                         "\u2066$timestamp\u2069",
                         modifier = Modifier.align(Alignment.End),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected || searchMatch) contentColor else colors.onSurfaceVariant
+                        color = when {
+                            isSelected || searchMatch -> contentColor
+                            mine -> colors.outgoingTimeColor()
+                            else -> colors.onSurfaceVariant
+                        }
                     )
                 }
             }

@@ -51,21 +51,25 @@ class FirstUseRouteTest {
         clean()
     }
 
-    @Test fun languageAppearsOnlyAtRootAndSurvivesRecreation() {
+    @Test fun languageAppearsOnlyInAppearanceAndSurvivesRecreation() {
         clean()
         val tab = (hasText("Settings") or hasText("הגדרות")) and
             SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
         visible(tab)
         ui.onNode(tab).performClick()
         val language = hasText("Language") or hasText("שפה")
+        val appearance = hasText("Appearance") or hasText("מראה")
+        visible(appearance)
+        ui.onAllNodes(language).assertCountEquals(0)
+        ui.onNode(appearance).performClick()
         visible(language)
         ui.activityRule.scenario.recreate()
         visible(language)
-        val appearance = hasText("Appearance") or hasText("מראה")
-        ui.onNode(appearance).performClick()
-        ui.waitUntil(10000) { ui.onAllNodes(language).fetchSemanticsNodes().isEmpty() }
+        ui.onNode(language).performClick()
+        visible(hasText("עברית") or hasText("Hebrew"))
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
-        visible(language)
+        ui.waitUntil(10000) { ui.onAllNodes(language).fetchSemanticsNodes().isEmpty() }
+        visible(appearance)
         assertFalse(openAppLanguageSettings(33, ui.activity.packageName) { throw ActivityNotFoundException() })
         assertFalse(openAboutLink(AboutLink.PROJECT) { throw ActivityNotFoundException() })
     }

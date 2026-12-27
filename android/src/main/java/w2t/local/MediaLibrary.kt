@@ -13,6 +13,7 @@ import com.drdisagree.teledrive.domain.model.DriveFolder
 import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.presentation.components.FileGridItem
 import com.drdisagree.teledrive.presentation.components.FolderGridItem
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource as tr
@@ -60,60 +63,41 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
     val colors = MaterialTheme.colorScheme
     var details by rememberSaveable { mutableStateOf(false) }
     val detailsLabel = tr(R.string.rc_storage_types)
-    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
-        Column(Modifier.fillMaxWidth().clickable(enabled = data.byType.isNotEmpty(),
-            onClickLabel = detailsLabel) { details = true }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (online in listOf(true, false)) {
-                    val size = if (online) data.backedBytes else data.localBytes
-                    val count = if (online) data.backed?.size else data.local.size
-                    Column(Modifier.weight(1f)) {
+    val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.outline,
+        colors.primaryContainer, colors.tertiaryContainer, colors.secondaryContainer, colors.inversePrimary)
+    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().semantics { contentDescription = detailsLabel }.clickable(onClickLabel = detailsLabel) { details = true }.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(R.string.f_local), style = MaterialTheme.typography.titleSmall)
+            Text(sizeText(context, data.localBytes), style = MaterialTheme.typography.headlineMedium)
+            if (data.byType.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth()) {
+                    data.segments(palette).forEach { (fraction, color) ->
+                        Spacer(Modifier.weight(fraction).height(8.dp).background(color))
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    data.byType.forEachIndexed { i, (group, _) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(when {
-                                !online -> Icons.Rounded.Smartphone
-                                size == null -> Icons.Rounded.CloudOff
-                                else -> Icons.Rounded.CloudDone
-                            }, null, Modifier.size(16.dp), tint = colors.primary)
-                            Text(tr(if (online) R.string.f_cloud else R.string.f_local), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.size(12.dp).background(palette[i % palette.size], MaterialTheme.shapes.small))
+                            Text(tr(groups[group.ordinal]), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(size?.let { sizeText(context, it) } ?: "—", style = MaterialTheme.typography.headlineSmall)
-                        Text(when (count) {
-                            null -> tr(if (connected) R.string.f_offline else R.string.f_unknown)
-                            1 -> tr(R.string.f_one)
-                            else -> tr(R.string.f_total, count)
-                        }, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
-                if (data.byType.isNotEmpty()) Icon(Icons.Rounded.ExpandMore, detailsLabel, tint = colors.primary)
             }
-            if (data.localBytes > 0) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    data.segments(listOf(colors.primary, colors.secondary, colors.tertiary, colors.outline)).forEach { (fraction, color) ->
-                        Spacer(Modifier.weight(fraction).height(8.dp).background(color, MaterialTheme.shapes.small))
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.st_usage, data.local.size, sizeText(context, data.localBytes)),
-                        Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                    Text(detailsLabel, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                }
-            }
+        }
+    }
+    if (details) GlassModalBottomSheet(onDismissRequest = { details = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(detailsLabel, style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.st_usage, data.local.size, sizeText(context, data.localBytes)))
+            Text(tr(R.string.f_cloud) + " · " + (data.backedBytes?.let { sizeText(context, it) }
+                ?: tr(if (connected) R.string.f_offline else R.string.f_unknown)))
             if (data.stale) Text(tr(R.string.rc_files_stale), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             if (data.reclaimableBytes > 0) Text(tr(R.string.f_reclaimable, sizeText(context, data.reclaimableBytes)),
                 style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
-        }
-    }
-    if (details && data.byType.isNotEmpty()) GlassModalBottomSheet(onDismissRequest = { details = false }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(detailsLabel, style = MaterialTheme.typography.titleMedium)
-            val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.outline)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                data.segments(palette).forEach { (fraction, color) ->
-                    Spacer(Modifier.weight(fraction).height(8.dp).background(color, MaterialTheme.shapes.small))
-                }
-            }
             data.byType.forEachIndexed { index, (group, bytes) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,6 +213,9 @@ internal fun MediaLibrary(
     }
     val shown = remember(sections) { sections.flatMap { it.rows } }
     val photos = remember(shown) { shown.filter { it.group == Group.PICTURES || it.group == Group.VIDEOS } }
+    val recent = remember(available) {
+        available.asSequence().filter { it.date > 0 }.sortedByDescending { it.date }.take(5).toList()
+    }
     val folders = remember(available) { available.groupBy { it.chat?.conversationId } }
     val folderSizes = remember(folders) { folders.mapValues { it.value.storageSize() } }
     val sortedRecords = remember(records, folderSizes, order) {
@@ -497,17 +484,9 @@ internal fun MediaLibrary(
                         if (loading && data.rows.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
                         else Column {
                             Summary(data, drive != null)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                if (available.isNotEmpty()) TextButton(onClick = { allFiles = true }) {
-                                    Icon(Icons.Rounded.Collections, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(tr(R.string.f_all_files))
-                                } else if (records.isEmpty()) Text(tr(R.string.f_empty), Modifier.padding(vertical = 16.dp))
-                                TextButton(onClick = { trash = true }) {
-                                    Icon(Icons.Rounded.DeleteOutline, null)
-                                    Text(tr(R.string.w_chat_trash))
-                                }
-                            }
+                            FileDestination(tr(R.string.f_all_files), Icons.Rounded.Collections) { allFiles = true }
+                            FileDestination(tr(R.string.w_chat_trash), Icons.Rounded.DeleteOutline) { trash = true }
+                            if (records.isEmpty() && available.isEmpty()) Text(tr(R.string.f_empty), Modifier.padding(16.dp))
                             if (records.isNotEmpty()) {
                                 Text(tr(R.string.st_chats), style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
@@ -529,6 +508,21 @@ internal fun MediaLibrary(
                             supportingContent = { Text(details) },
                             leadingContent = { Icon(Icons.Rounded.Folder, null) },
                             modifier = Modifier.clickable(onClick = openFolder))
+                    }
+                    if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(tr(R.string.files_recent), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    }
+                    items(recent, key = { "recent/${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { row ->
+                        ListItem(headlineContent = { Text(row.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+                            supportingContent = { Text(row.chat?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.clickable {
+                                resetSearch()
+                                location = Location.ALL
+                                protection = FileProtection.ALL
+                                group = Group.ALL
+                                allFiles = true
+                                open(row)
+                            })
                     }
                 } else {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -698,5 +692,18 @@ internal fun MediaLibrary(
             },
             dismissButton = { TextButton(onClick = { deletion = "" }) { Text(tr(R.string.w_cancel)) } }
         )
+    }
+}
+
+@Composable
+private fun FileDestination(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, go: () -> Unit) {
+    Surface(onClick = go, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null)
+            Text(label, Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+        }
     }
 }

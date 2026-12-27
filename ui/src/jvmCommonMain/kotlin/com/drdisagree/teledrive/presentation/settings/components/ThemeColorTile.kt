@@ -52,7 +52,7 @@ internal fun ThemeColorTile(
                 .size(48.dp)
                 .border(
                     width = 4.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                     shape = CircleShape
                 )
                 .padding(4.dp),

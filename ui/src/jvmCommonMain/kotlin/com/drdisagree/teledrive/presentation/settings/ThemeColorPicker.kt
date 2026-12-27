@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -37,7 +39,7 @@ fun ThemeColorPicker(
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         LazyRow(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -59,11 +61,12 @@ fun ThemeColorPicker(
 
 @Composable
 internal fun previewScheme(color: ThemeColor, style: ThemeStyle): ColorScheme {
-    val system = if (color == ThemeColor.AUTO) platformColorScheme(true) else null
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val system = if (color == ThemeColor.AUTO) platformColorScheme(dark) else null
     return system?.takeIf { style == ThemeStyle.VIBRANT }
         ?: rememberDynamicColorScheme(
             seedColor = system?.primary ?: color.seedColor,
-            isDark = true,
+            isDark = dark,
             style = style.paletteStyle
         )
 

@@ -198,7 +198,7 @@ internal fun PhotoSurface(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer {
             alpha = 1f - (abs(drag ?: translation) / (size.height * 0.55f)).coerceIn(0f, 0.95f)
-        }.background(Color.Black))
+        }.background(MaterialTheme.colorScheme.inverseSurface))
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
             Box(image.fillMaxSize().then(swipe)
                 .transformable(state = gestures, canPan = { zoom > 1f }), contentAlignment = Alignment.Center) {
@@ -229,12 +229,12 @@ internal fun PhotoSurface(
                     }
                 }
             } else if (loading) {
-                CircularProgressIndicator(Modifier.align(Alignment.BottomCenter).padding(24.dp), color = Color.White)
+                CircularProgressIndicator(Modifier.align(Alignment.BottomCenter).padding(24.dp), color = MaterialTheme.colorScheme.inverseOnSurface)
             }
             ViewerToolbar(actions, close, share, save, Modifier.align(Alignment.TopCenter))
             if (zoom > 1f) {
                 Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = MaterialTheme.shapes.medium,
-                    color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
+                    color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
                     Text("${(zoom * 100).toInt()}%", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelMedium)
                 }
