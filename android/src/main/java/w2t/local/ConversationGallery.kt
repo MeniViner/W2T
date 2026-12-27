@@ -72,14 +72,14 @@ internal fun GalleryCover(
         if (row.group != Group.VIDEOS) Icon(iconFor(row.name), null, Modifier.size(24.dp), colors.onSurfaceVariant)
         if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         if (row.group == Group.VIDEOS) {
-            Icon(Icons.Rounded.PlayArrow, tr(R.string.cf_video), Modifier.size(32.dp)
+            Icon(Icons.Rounded.PlayArrow, tr(R.string.cf_video), Modifier.size(24.dp)
                 .background(colors.surface.copy(alpha = 0.9f), CircleShape).padding(4.dp), tint = colors.onSurface)
             val duration = row.decision?.durationMs ?: 0L
             if (duration > 0L && showDuration) {
                 val seconds = duration / 1000
                 Text("%d:%02d".format(seconds / 60, seconds % 60), style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurface, modifier = Modifier.align(Alignment.BottomStart).padding(5.dp)
-                        .background(colors.surface.copy(alpha = 0.9f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp))
+                    color = colors.onSurface, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                        .background(colors.surface.copy(alpha = 0.9f), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
     }

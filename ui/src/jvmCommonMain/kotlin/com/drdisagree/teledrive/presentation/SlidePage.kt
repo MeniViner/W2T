@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.common.AppBackHandler
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.common_cancel
 import org.jetbrains.compose.resources.stringResource
@@ -89,12 +91,12 @@ fun ActionPage(
 ) {
     SlidePage(onDismissRequest, secure) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            TopAppBar(title = { title?.invoke() }, windowInsets = WindowInsets(0), navigationIcon = {
-                IconButton(onClick = onDismissRequest) {
+            ArchiveTopBar(title = { title?.invoke() }, navigationIcon = {
+                ArchiveNavigationButton(onClick = onDismissRequest) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.common_cancel))
                 }
             })
-            Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp)) { text?.invoke() }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) { text?.invoke() }
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
                 dismissButton?.invoke()
                 Spacer(Modifier.width(12.dp))

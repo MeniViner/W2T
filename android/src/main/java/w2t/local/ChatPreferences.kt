@@ -129,9 +129,9 @@ internal fun ChatAbout() {
     }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Image(icon, null, Modifier.size(56.dp))
+            Image(icon, null, Modifier.size(48.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("W2T", style = MaterialTheme.typography.titleLarge)

@@ -50,7 +50,7 @@ private fun FilterRow(
 ) {
     Text(stringResource(label), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary)
-    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 @Composable

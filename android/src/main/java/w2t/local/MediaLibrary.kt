@@ -1,5 +1,7 @@
 package w2t.local
 
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -71,7 +73,7 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
                                 !online -> Icons.Rounded.Smartphone
                                 size == null -> Icons.Rounded.CloudOff
                                 else -> Icons.Rounded.CloudDone
-                            }, null, Modifier.size(18.dp), tint = colors.primary)
+                            }, null, Modifier.size(16.dp), tint = colors.primary)
                             Text(tr(if (online) R.string.f_cloud else R.string.f_local), style = MaterialTheme.typography.labelLarge)
                         }
                         Text(size?.let { sizeText(context, it) } ?: "—", style = MaterialTheme.typography.headlineSmall)
@@ -85,7 +87,7 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
                 if (data.byType.isNotEmpty()) Icon(Icons.Rounded.ExpandMore, detailsLabel, tint = colors.primary)
             }
             if (data.localBytes > 0) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     data.segments(listOf(colors.primary, colors.secondary, colors.tertiary, colors.outline)).forEach { (fraction, color) ->
                         Spacer(Modifier.weight(fraction).height(8.dp).background(color, MaterialTheme.shapes.small))
                     }
@@ -107,7 +109,7 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(detailsLabel, style = MaterialTheme.typography.titleMedium)
             val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.outline)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 data.segments(palette).forEach { (fraction, color) ->
                     Spacer(Modifier.weight(fraction).height(8.dp).background(color, MaterialTheme.shapes.small))
                 }
@@ -115,7 +117,7 @@ private fun Summary(data: MediaCatalog, connected: Boolean) {
             data.byType.forEachIndexed { index, (group, bytes) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Spacer(Modifier.size(10.dp).background(palette[index % palette.size], MaterialTheme.shapes.small))
+                    Spacer(Modifier.size(12.dp).background(palette[index % palette.size], MaterialTheme.shapes.small))
                     Text(tr(groups[group.ordinal]), Modifier.weight(1f))
                     Text(sizeText(context, bytes))
                 }
@@ -315,12 +317,12 @@ internal fun MediaLibrary(
     GlassScaffold(snackbarHost = {
         GlassSnackbarHost(snackbar, Modifier.padding(bottom = if (close == null) LocalBottomBarInset.current else 0.dp))
     }, topBar = {
-        TopAppBar(
+        ArchiveTopBar(
             navigationIcon = {
-                if (!atRoot) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back)) }
+                if (!atRoot) ArchiveNavigationButton(onClick = ::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back)) }
             },
-            title = { GlassToolbarTitle { Text(if (selected.isNotEmpty()) tr(R.string.f_selected,selection.size)
-                else if (trash) tr(R.string.w_chat_trash) else if (atRoot) tr(R.string.rc_files) else folder?.title ?: tr(R.string.f_all_files), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            title = { Text(if (selected.isNotEmpty()) tr(R.string.f_selected,selection.size)
+                else if (trash) tr(R.string.w_chat_trash) else if (atRoot) tr(R.string.rc_files) else folder?.title ?: tr(R.string.f_all_files), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             actions = {
             if (selected.isNotEmpty()) {
                 IconButton(onClick = { selected = shown.mapTo(mutableSetOf()) { it.id } }) {
@@ -481,12 +483,12 @@ internal fun MediaLibrary(
                     offset = it?.second ?: 0
                 }
             }
-            val gap = if (gallery) 5.dp else 8.dp
+            val gap = if (gallery) 4.dp else 8.dp
             LazyVerticalGrid(columns = when {
                 trash || !grid -> GridCells.Fixed(1)
-                gallery -> GridCells.Adaptive(96.dp)
-                atRoot -> GridCells.Adaptive(148.dp)
-                else -> GridCells.Adaptive(112.dp)
+                gallery -> GridCells.Adaptive(48.dp * 2)
+                atRoot -> GridCells.Adaptive(72.dp * 2)
+                else -> GridCells.Adaptive(48.dp * 2)
             }, state = list, modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = if (close == null) LocalBottomBarInset.current else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(gap),
@@ -517,7 +519,7 @@ internal fun MediaLibrary(
                             }
                             if (records.isNotEmpty()) {
                                 Text(tr(R.string.st_chats), style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
                             }
                         }
                     }
@@ -549,7 +551,7 @@ internal fun MediaLibrary(
                                 }
                             }
                             if (!gallery || location != Location.ALL || protection != FileProtection.ALL) {
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (location != Location.ALL) InputChip(true, { location = Location.ALL },
                                         label = { Text(tr(locations[location.ordinal])) },
                                         trailingIcon = { Icon(Icons.Rounded.Close, null, Modifier.size(16.dp)) })
@@ -568,7 +570,7 @@ internal fun MediaLibrary(
                         }
                     }
                     if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(vertical=42.dp),contentAlignment=Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(vertical=24.dp),contentAlignment=Alignment.Center) {
                             if (loading) CircularProgressIndicator()
                             else Text(tr(if (query.isBlank() && group==Group.ALL && location==Location.ALL && protection==FileProtection.ALL)
                                 R.string.f_empty else R.string.f_no_results),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -606,7 +608,7 @@ internal fun MediaLibrary(
                                         .combinedClickable(onClick = { open(row) }, onLongClick = { toggle(row) }),
                                     colors=ListItemDefaults.colors(containerColor=if (marked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
                                     leadingContent={
-                                        if (marked) Icon(Icons.Rounded.CheckCircle,null,Modifier.size(46.dp),tint=MaterialTheme.colorScheme.primary)
+                                        if (marked) Icon(Icons.Rounded.CheckCircle,null,Modifier.size(48.dp),tint=MaterialTheme.colorScheme.primary)
                                         else GalleryCover(row, cloud, Modifier.size(48.dp), transitionScope,
                                             displayedPhoto == row.id, showDuration = false)
                                     },
@@ -625,7 +627,7 @@ internal fun MediaLibrary(
                                                 row.backup != null -> R.string.f_cloud
                                                 !row.local -> R.string.w_unverified
                                                 else -> R.string.f_local
-                                            }),tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(17.dp))
+                                            }),tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp))
                                             if (selected.isEmpty()) Box {
                                                 IconButton(onClick={menu=row.id}) { Icon(Icons.Rounded.MoreVert,tr(R.string.f_more)) }
                                                 GlassDropdownMenu(menu==row.id,{menu=""}) {
@@ -651,7 +653,7 @@ internal fun MediaLibrary(
         it.conversationId == chat.conversationId && it.meta.optString("hash") == chat.hash && vm.library.isVisible(it)
     } }?.let { (chat, row) ->
         com.drdisagree.teledrive.presentation.SlidePage({ reader = null }, slide = false) {
-            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Reader(vm, chat, row) { reader = null }
             }
         }

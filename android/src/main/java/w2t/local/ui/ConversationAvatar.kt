@@ -148,7 +148,7 @@ internal fun ConversationPhotoActions(id: String, title: String, participants: C
             }
         }
         when (val options = result) {
-            is PhotoResult.Options -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            is PhotoResult.Options -> Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Text(tr(R.string.details_confirm), style = MaterialTheme.typography.titleMedium)
                 options.photos.forEach { photo ->
                     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photo) {
@@ -172,7 +172,7 @@ internal fun ConversationPhotoActions(id: String, title: String, participants: C
                 PhotoResult.NoPhoto -> R.string.details_no_image
                 PhotoResult.Wait -> R.string.details_wait
                 else -> R.string.details_unavailable
-            }), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium)
+            }), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

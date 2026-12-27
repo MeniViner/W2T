@@ -95,7 +95,7 @@ internal fun LocalPlayback(
         val elapsed = scrub?.toLong() ?: position
         val seek = tr(R.string.reader_seek)
         val times = "\u2066${audioClock(elapsed)} / ${if (duration > 0L) audioClock(duration) else "–:–"}\u2069"
-        Row(Modifier.widthIn(max = 320.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 if (playing) player.pause() else {
                     if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
@@ -103,7 +103,7 @@ internal fun LocalPlayback(
                 }
             }) {
                 Icon(if (playing) Icons.Rounded.PauseCircle else Icons.Rounded.PlayCircle,
-                    tr(if (playing) R.string.share_pause else R.string.cloud_play), Modifier.size(36.dp))
+                    tr(if (playing) R.string.share_pause else R.string.cloud_play), Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
                 // Material Slider handles logical start, gestures and accessibility in both directions.

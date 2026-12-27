@@ -1,5 +1,7 @@
 package w2t.local
 
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -120,13 +122,14 @@ internal fun History(back: () -> Unit) {
     }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = back, enabled = !busy) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
-        }
-        Text(tr(R.string.w_history), Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
-            style = type.headlineSmall)
-    }
+    ArchiveTopBar(
+        navigationIcon = {
+            ArchiveNavigationButton(onClick = back, enabled = !busy) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
+            }
+        },
+        title = { Text(tr(R.string.w_history), Modifier.semantics { heading() }) }
+    )
     if (notice != 0) {
         val ok = notice == R.string.w_deleted
         Surface(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -137,10 +140,10 @@ internal fun History(back: () -> Unit) {
     }
     if (busy || (notice == 0 && data == null && logs?.isEmpty() != true)) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (logs?.isEmpty() == true) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.secondaryContainer) {
-                Icon(Icons.Rounded.History, null, Modifier.padding(20.dp).size(36.dp))
+                Icon(Icons.Rounded.History, null, Modifier.padding(16.dp).size(48.dp))
             }
             Text(tr(R.string.w_empty), style = type.titleLarge)
         }
@@ -157,10 +160,10 @@ internal fun History(back: () -> Unit) {
     }
     val batch = data ?: return
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)) {
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.secondaryContainer) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(batch.title, style = type.titleLarge)
                     file.name.substringBefore('-').toLongOrNull()?.let {
                         Text(DateFormat.getDateTimeInstance().format(Date(it)), style = type.bodyMedium)
@@ -184,7 +187,7 @@ internal fun History(back: () -> Unit) {
                             context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
                         }.onFailure { notice = R.string.history_open_error }
                     }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.surface)) {
-                        Icon(Icons.Rounded.Folder, null, Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Folder, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr(R.string.w_folder_open))
                     }
@@ -205,12 +208,12 @@ internal fun History(back: () -> Unit) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("\u2068${row.optString("name")}\u2069", style = type.titleMedium)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(when {
                             deleted -> Icons.Rounded.Delete
                             failed || status == "SKIPPED" -> Icons.Rounded.Info
                             else -> Icons.Rounded.CheckCircle
-                        }, null, Modifier.size(18.dp), tint = accent)
+                        }, null, Modifier.size(16.dp), tint = accent)
                         Text(tr(if (deleted) R.string.w_deleted else outcome(status)), style = type.labelLarge, color = accent)
                     }
                     if (row.optString("error") == "PREVIOUS_KEPT") Text(tr(R.string.history_retained), style = type.bodyMedium)

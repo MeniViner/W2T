@@ -1,5 +1,7 @@
 package w2t.local.ui
 
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -17,7 +19,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.R
-import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
 import com.drdisagree.teledrive.presentation.search.DriveSearchField
 
 @Composable
@@ -35,60 +36,58 @@ internal fun ConversationHeader(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back), Modifier.size(22.dp))
-        }
-        if (searching) {
-            val focus = remember { FocusRequester() }
-            Box(Modifier.weight(1f)) {
+    ArchiveTopBar(
+        navigationIcon = {
+            ArchiveNavigationButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
+            }
+        },
+        title = {
+            if (searching) {
+                val focus = remember { FocusRequester() }
                 DriveSearchField(query, onQueryChange, tr(R.string.cf_search), Modifier.focusRequester(focus),
                     onSubmit = onSubmit,
                     endAction = {
-                        IconButton(onClick = onJumpClick, modifier = Modifier.size(48.dp)) {
+                        IconButton(onClick = onJumpClick) {
                             Icon(Icons.Rounded.CalendarMonth, tr(R.string.w_by_date))
                         }
                     })
+                LaunchedEffect(focus) { focus.requestFocus() }
+            } else {
+                val label = tr(R.string.reader_details_target, title)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("reader-details").clickable(role = Role.Button, onClick = onDetails)
+                    .clearAndSetSemantics { contentDescription = label; heading() },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    ConversationAvatar(id, title, Modifier.size(48.dp))
+                    Text(title, Modifier.weight(1f).padding(horizontal = 8.dp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            LaunchedEffect(focus) { focus.requestFocus() }
-        } else {
-            val label = tr(R.string.reader_details_target, title)
-            Row(Modifier.weight(1f).heightIn(min = 48.dp)
-                .testTag("reader-details").clickable(role = Role.Button, onClick = onDetails)
-                .clearAndSetSemantics { contentDescription = label; heading() },
-                verticalAlignment = Alignment.CenterVertically) {
-                ConversationAvatar(id, title, Modifier.size(36.dp))
-                Text(title, Modifier.weight(1f).padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            GlassToolbarItem {
-                Row {
-                    IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Search, tr(R.string.cf_search))
-                    }
-                    IconButton(onClick = onFilterClick, modifier = Modifier.size(48.dp).semantics { selected = filtered }) {
-                        BadgedBox(badge = { if (filtered) Badge() }) {
-                            Icon(Icons.Rounded.Tune, tr(R.string.w_filters_sort))
-                        }
+        },
+        actions = {
+            if (!searching) {
+                IconButton(onClick = onSearch) {
+                    Icon(Icons.Rounded.Search, tr(R.string.cf_search))
+                }
+                IconButton(onClick = onFilterClick, modifier = Modifier.semantics { selected = filtered }) {
+                    BadgedBox(badge = { if (filtered) Badge() }) {
+                        Icon(Icons.Rounded.Tune, tr(R.string.w_filters_sort))
                     }
                 }
             }
         }
-    }
+    )
 }
 
 @Composable
 internal fun MatchControls(hits: Int?, current: Int, step: (Int) -> Unit, modifier: Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
+        color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 4.dp) {
         Row(Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically) {
             when (hits) {
-                null -> CircularProgressIndicator(Modifier.size(20.dp))
+                null -> CircularProgressIndicator(Modifier.size(16.dp))
                 0 -> Text(tr(R.string.f_no_results), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 else -> {
                     IconButton({ step(-1) }) {
