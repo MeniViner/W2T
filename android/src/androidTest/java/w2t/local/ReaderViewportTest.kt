@@ -67,6 +67,7 @@ class ReaderViewportTest {
             ui.onNodeWithText(text).assertIsDisplayed()
         }
         waitFor("ordinary 199")
+        waitFor(resources.getString(R.string.reader_read_only))
         val target = ui.onNodeWithContentDescription(resources.getString(R.string.reader_details_target, title))
         target.assertHasClickAction().assertHeightIsAtLeast(48.dp)
         val bounds = target.getUnclippedBoundsInRoot()

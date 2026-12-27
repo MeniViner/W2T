@@ -309,17 +309,23 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     }
                     if (searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     else if (result?.incomplete == true) item { Text(tr(R.string.f_search_incomplete)) }
-                    else if (shown.isEmpty()) item { Text(tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats)) }
+                    else if (shown.isEmpty()) item {
+                        com.drdisagree.teledrive.presentation.components.EmptyState(
+                            icon = Icons.Rounded.SearchOff,
+                            title = tr(if (pendingOnly) R.string.f_no_pending else R.string.f_no_chats),
+                            actionLabel = tr(R.string.w_clear),
+                            onAction = { pendingOnly = false; vm.clearSearch() })
+                    }
                     items(shown, key = { it.conversationId }) { r ->
                         val hit = result?.hits?.get(r.conversationId)
-                        ListItem(
-                            modifier = Modifier.clickable { vm.readConversation(r, hit) },
-                            headlineContent = { Text(r.title, maxLines=1, overflow=TextOverflow.Ellipsis,
-                                style=MaterialTheme.typography.titleMedium) },
-                            leadingContent = {
-                                ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
-                            },
-                            supportingContent = {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                            .clickable { vm.readConversation(r, hit) },
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            ConversationAvatar(r.conversationId, r.title, Modifier.size(48.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.titleMedium)
                                 val snippet = r.meta.optString("snippet")
                                 val description = if (!r.meta.optBoolean("snippetAttachment")) null else when (w2t.chat.mediaKind(snippet)) {
                                     w2t.chat.MediaKind.PHOTO -> R.string.f_pictures
@@ -338,25 +344,24 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                                 Column {
                                     Text(if (uploading && cloud.totalCount > 0) base + " · " +
                                         tr(R.string.backup_file_count,cloud.verifiedCount,cloud.totalCount) else base,
-                                        style = LocalTextStyle.current.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
                                             textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                                         maxLines=1,overflow=TextOverflow.Ellipsis)
                                     if (uploading && cloud.totalCount > 0) LinearProgressIndicator(
                                         progress = { cloud.verifiedCount.toFloat()/cloud.totalCount.coerceAtLeast(1) },
                                         modifier = Modifier.fillMaxWidth().padding(top=8.dp))
                                 }
-                            },
-                            trailingContent = {
-                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                    val last = r.meta.optLong("last")
-                                    Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
-                                        timeZone = java.util.TimeZone.getTimeZone(r.zone())
-                                    }.format(Date(last)) else tr(R.string.chat_date_fallback),
-                                        style=MaterialTheme.typography.labelSmall)
-                                    ChatStatusAction(vm, r) { detail = r.conversationId }
-                                }
                             }
-                        )
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                val last = r.meta.optLong("last")
+                                Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
+                                    timeZone = java.util.TimeZone.getTimeZone(r.zone())
+                                }.format(Date(last)) else tr(R.string.chat_date_fallback),
+                                    style=MaterialTheme.typography.labelSmall)
+                                ChatStatusAction(vm, r) { detail = r.conversationId }
+                            }
+                        }
                     }
                 }
             }

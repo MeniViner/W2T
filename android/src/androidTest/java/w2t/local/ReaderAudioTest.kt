@@ -32,6 +32,22 @@ class ReaderAudioTest {
 
     @After fun cleanup() { source?.delete() }
 
+    @Test fun localWaveformReflectsSamples() {
+        val file = File.createTempFile("voice-level", ".wav", ui.activity.cacheDir)
+        source = file
+        val size = 16000
+        val pcm = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(size)
+        repeat(8000) { pcm.putShort(if (it < 4000) 0 else 16000) }
+        file.writeBytes(pcm.array())
+        val waveform = checkNotNull(kotlinx.coroutines.runBlocking { decodeVoice(file) })
+        check(waveform.durationMs in 990L..1010L)
+        val peaks = checkNotNull(waveform.peaks)
+        check(peaks.first() == 0f && peaks.last() > 0.4f)
+    }
+
     @Test fun zeroAtRightForHebrew() = verify(LayoutDirection.Rtl)
     @Test fun zeroAtLeftForEnglish() = verify(LayoutDirection.Ltr)
 

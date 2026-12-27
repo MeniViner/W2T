@@ -87,7 +87,9 @@ internal fun ConversationAvatar(id: String, title: String, modifier: Modifier = 
         if (image != null && photos?.active?.invoke() == true) {
             Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Text(remember(title) { conversationInitial(title) }, color = colors.onPrimaryContainer,
+            Text(remember(title) {
+                title.trim().split(Regex("\\s+"), limit = 3).take(2).joinToString("") { conversationInitial(it) }
+            }, color = colors.onPrimaryContainer,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }

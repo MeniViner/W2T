@@ -426,7 +426,9 @@ fun DriveSearchField(query: String, onQuery: (String) -> Unit, placeholder: Stri
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
-            placeholder = { Text(placeholder, maxLines = if (endAction == null) Int.MAX_VALUE else 1) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.large,
+            placeholder = { Text(placeholder, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             keyboardOptions = if (onSubmit == null) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = if (onSubmit == null) KeyboardActions.Default else KeyboardActions(onSearch = { onSubmit() }),
             singleLine = true,
