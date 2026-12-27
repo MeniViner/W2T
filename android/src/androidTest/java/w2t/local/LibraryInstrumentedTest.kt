@@ -255,6 +255,42 @@ class LibraryInstrumentedTest {
         assertEquals(1, library.records().count { it.conversationId == saved.conversationId })
     }
 
+    private val sevenLines get() = (0..6).map { i ->
+        val day = if (i < 3) 26 else 27
+        val sender = if (i % 2 == 0) "Dana" else "+1 202-555-0147"
+        "$day/12/2026, 08:0$i - $sender: הודעה $i"
+    }
+
+    @Test fun sevenTextMessagesWithDifferentDateFormattingStayOneChat() = runBlocking {
+        val original = library.retain(read(plainText("original.txt", sevenLines.joinToString("\n"))))
+        val copy = sevenLines.joinToString("\n").replace("/12/2026", ".12.26")
+        val staged = read(plainText("repeat.txt", copy))
+        val plan = library.plan(staged)
+        assertTrue(plan is ImportPlan.Identical)
+        val result = library.commitIdentical((plan as ImportPlan.Identical).record, staged)
+        assertEquals(original.conversationId, result.conversationId)
+        assertEquals(7, result.messages.size)
+        assertEquals(original.hash, result.hash)
+        assertEquals(1, library.records().count { it.title == title })
+    }
+
+    @Test fun sevenRowReviewKeepsBothDistinctMessagesAndSurvivesRestart() = runBlocking {
+        val original = library.retain(read(plainText("original.txt", sevenLines.joinToString("\n"))))
+        val changed = sevenLines.joinToString("\n").replace("הודעה 3", "עוד הודעה")
+        val staged = read(plainText("changed.txt", changed))
+        val review = library.plan(staged) as ImportPlan.Review
+        assertEquals(6, review.candidates.single().alignment?.overlap)
+        library.rememberReview(staged, review.candidates)
+        val restarted = Library(context)
+        val (input, candidates) = requireNotNull(restarted.restorePendingReview())
+        val candidate = candidates.single { it.record.conversationId == original.conversationId }
+        val merged = restarted.commitMerge(candidate.record, input, requireNotNull(candidate.alignment))
+        assertEquals(original.conversationId, merged.conversationId)
+        assertEquals(textsOf(original).toMutableList().apply { add(4, "עוד הודעה") }, textsOf(merged))
+        assertEquals(8, library.retain(read(plainText("again.txt", changed))).messages.size)
+        assertEquals(1, library.records().count { it.title == title })
+    }
+
     @Test fun sameTitleUnrelatedImportNeedsReviewAndSeparationIsRemembered() = runBlocking {
         val saved = library.retain(read(plainText("same-base.txt",
             (1..5).joinToString("\n") { line(it, "Dana", "base-$it") })))

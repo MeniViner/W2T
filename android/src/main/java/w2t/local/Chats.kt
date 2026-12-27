@@ -570,11 +570,19 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                         Text(tr(R.string.identity_overlap, alignment.overlap),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(top = 12.dp))
+                        if (candidate.reviewedText) Text(tr(when {
+                            alignment.incomingOnly == 0 -> R.string.identity_already_saved
+                            else -> R.string.identity_keep_both
+                        }), style = MaterialTheme.typography.bodyMedium)
                         if (alignment.incomingOnly > 0) Text(tr(R.string.identity_additions, alignment.incomingOnly),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text(tr(R.string.identity_unreliable),
+                        Text(tr(when {
+                            candidate.mediaConflict -> R.string.identity_file_conflict
+                            candidate.differentClock -> R.string.identity_clock_conflict
+                            else -> R.string.identity_unreliable
+                        }),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 12.dp))

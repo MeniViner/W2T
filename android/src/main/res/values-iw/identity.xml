@@ -9,5 +9,9 @@
     <string name="identity_dates">טווח תאריכים</string>
     <string name="identity_overlap">חפיפה מזוהה · %1$d הודעות</string>
     <string name="identity_additions">כ־%1$d הודעות חדשות</string>
-    <string name="identity_unreliable">אי אפשר לקבוע את החפיפה בביטחון, ולכן המיזוג אינו זמין לשיחה הזאת.</string>
+    <string name="identity_already_saved">כל ההודעות כבר שמורות. לא יתווספו כפילויות.</string>
+    <string name="identity_keep_both">הודעות שונות יישמרו בנפרד גם אם נשלחו באותה דקה.</string>
+    <string name="identity_file_conflict">לקבצים המשויכים לאותה הודעה יש תוכן שונה.</string>
+    <string name="identity_clock_conflict">הייצוא והשיחה משתמשים באזורי זמן או בסדרי תאריך שונים. יש לבדוק את הגדרות הייבוא.</string>
+    <string name="identity_unreliable">לא נמצאה התאמה חד־משמעית בסדר ההודעות. אפשר לבטל או לשמור את הייצוא בנפרד.</string>
 </resources>

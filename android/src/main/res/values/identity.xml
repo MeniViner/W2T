@@ -9,5 +9,9 @@
     <string name="identity_dates">Date range</string>
     <string name="identity_overlap">Recognisable overlap · %1$d messages</string>
     <string name="identity_additions">About %1$d new messages</string>
-    <string name="identity_unreliable">The overlap cannot be determined reliably, so merging is unavailable for this conversation.</string>
+    <string name="identity_already_saved">All messages are already saved. No duplicates will be added.</string>
+    <string name="identity_keep_both">Distinct messages will both be kept, even in the same minute.</string>
+    <string name="identity_file_conflict">The files linked to the same message have different contents.</string>
+    <string name="identity_clock_conflict">The time zone or date order differs. Check your import settings.</string>
+    <string name="identity_unreliable">The message order has no unique match. Cancel or keep the export separate.</string>
 </resources>

@@ -159,7 +159,10 @@ internal data class IdentityCandidate(
     val participants: List<String>,
     val firstEpoch: Long?, val lastEpoch: Long?,
     val firstText: String, val lastText: String,
-    val messageCount: Int, val mediaCount: Int
+    val messageCount: Int, val mediaCount: Int,
+    val reviewedText: Boolean = false,
+    val differentClock: Boolean = false,
+    val mediaConflict: Boolean = false
 )
 
 /** A staged merge no longer matches the committed conversation; the caller must replan. */
@@ -1063,7 +1066,11 @@ internal class Library(
         val automatic = evaluated.filter { it.second }
         val plausible = evaluated.filter { !it.second }.map { it.first }
         return when {
-            automatic.size == 1 -> ImportPlan.Merge(automatic[0].first.record, automatic[0].first.alignment!!)
+            automatic.size == 1 -> {
+                val match = automatic.single().first
+                if (match.reviewedText) ImportPlan.Identical(match.record)
+                else ImportPlan.Merge(match.record, requireNotNull(match.alignment))
+            }
             automatic.isNotEmpty() -> ImportPlan.Review(evaluated.map { it.first })
             plausible.isNotEmpty() -> ImportPlan.Review(plausible)
             else -> ImportPlan.New
@@ -1083,9 +1090,16 @@ internal class Library(
         if (!titleMatch && !senderHit) return null
         val existing = runCatching { open(record) }.getOrNull() ?: return null
         val zoneCompatible = existing.zone == s.zone && existing.dayFirst == s.dayFirst
-        val alignment = if (zoneCompatible) runCatching {
+        val original = if (zoneCompatible) runCatching {
             Transcript.merge(existing.messages, s.messages)
         }.getOrNull() else null
+        val existingSenders = participantsOf(existing.messages).toSet()
+        val textMatch = if (original == null && titleMatch && existing.media.isEmpty() && s.media.isEmpty() &&
+            existing.skipped.isEmpty() && s.skipped.isEmpty() && existingSenders.isNotEmpty() &&
+            w2t.chat.sameTextParticipants(existingSenders, incoming)) {
+            w2t.chat.textOverlap(existing.messages, s.messages, zoneCompatible)
+        } else null
+        val alignment = original ?: textMatch
         // Same timestamp and filename can represent different bytes in unrelated exports.
         // Combining them would make both original links ambiguous. Keep them separate.
         val conflict = alignment?.entries?.any { match ->
@@ -1094,9 +1108,10 @@ internal class Library(
             existing.sourceDigest(old).isNotBlank() && s.sourceDigest(new).isNotBlank() &&
                 s.sourceDigest(new) !in existing.acceptableDigests(old)
         } == true
-        val existingSenders = participantsOf(existing.messages).toSet()
         val evidence = alignment?.let { identityEvidence(existing.messages, s.messages, it) }
-        val strong = !conflict && evidence?.automatic == true && zoneCompatible &&
+        // New text on either side of a recovered alignment always needs an explicit decision.
+        val strong = (textMatch == null || textMatch.incomingOnly == 0 && textMatch.previousOnly == 0) &&
+            !conflict && evidence?.automatic == true && zoneCompatible &&
             existingSenders.intersect(incoming).isNotEmpty()
         // A single shared sender is commonly the archive owner. Different peers
         // need independent evidence before showing even a manual comparison.
@@ -1105,7 +1120,8 @@ internal class Library(
             record, alignment.takeUnless { conflict }, existingSenders.toList(),
             existing.messages.firstOrNull()?.epochMillis, existing.messages.lastOrNull()?.epochMillis,
             existing.messages.firstOrNull()?.time.orEmpty(), existing.messages.lastOrNull()?.time.orEmpty(),
-            existing.messages.size, record.meta.optJSONArray("media")?.length() ?: existing.media.size)
+            existing.messages.size, record.meta.optJSONArray("media")?.length() ?: existing.media.size,
+            reviewedText = textMatch != null, differentClock = !zoneCompatible, mediaConflict = conflict)
         return candidate to strong
     }
 
@@ -1201,6 +1217,11 @@ internal class Library(
             throw StaleMergeException("Conversation revision changed while merging")
         }
         val existing = open(fresh)
+        if (s.media.isEmpty() && s.skipped.isEmpty() && alignment.incomingOnly == 0 &&
+            alignment.entries.all { !it.fromIncoming } && alignment.entries.size == existing.messages.size &&
+            alignment.entries.indices.all { alignment.entries[it].message == existing.messages[it] }) {
+            return commitIdentical(fresh, s)
+        }
         val poolPaths = existing.paths.toMutableList()
         val poolDigests = existing.digests.toMutableList()
         val paths = fresh.meta.getJSONArray("media")
