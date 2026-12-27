@@ -63,6 +63,9 @@ class LoadingIsolationTest {
         ui.onNodeWithText(email, substring = true).performTouchInput { click() }
         ui.runOnIdle { assertEquals(0, exits) }
         ui.onNodeWithText(app.getString(R.string.v5_exit)).assertIsEnabled().performClick()
+        ui.runOnIdle { assertEquals(0, exits) }
+        ui.onNodeWithText(app.getString(R.string.google_exit_title)).assertIsDisplayed()
+        ui.onNode(hasText(app.getString(R.string.v5_exit)) and hasAnyAncestor(isDialog())).performClick()
         ui.runOnIdle { assertEquals(1, exits); assertEquals(0, retries); checking = false }
         ui.onNodeWithText(app.getString(R.string.v5_retry)).performScrollTo().performClick()
         ui.onNodeWithText(app.getString(R.string.v5_check)).assertExists()

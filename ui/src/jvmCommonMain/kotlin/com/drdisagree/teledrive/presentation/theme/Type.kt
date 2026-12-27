@@ -4,11 +4,35 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.heebo_regular
+import com.drdisagree.teledrive.resources.heebo_medium
+import com.drdisagree.teledrive.resources.heebo_bold
+import org.jetbrains.compose.resources.Font
 
-private fun TextStyle.sized(size: Int): TextStyle = copy(fontSize = size.sp)
+@Composable
+internal fun archiveTypography(): Typography {
+    val regular = Font(Res.font.heebo_regular, FontWeight.Normal)
+    val medium = Font(Res.font.heebo_medium, FontWeight.Medium)
+    val bold = Font(Res.font.heebo_bold, FontWeight.Bold)
+    return remember(regular, medium, bold) { scaledType(FontFamily(regular, medium, bold)) }
+}
+
+val TeleDriveTypography: Typography = scaledType(null)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-val TeleDriveTypography: Typography = Typography().let { base ->
+private fun scaledType(family: FontFamily?): Typography = Typography().let { base ->
+    fun TextStyle.sized(size: Int): TextStyle = copy(
+        fontFamily = family ?: fontFamily, fontSize = size.sp,
+        fontWeight = when {
+            size >= 20 || (fontWeight?.weight ?: 400) >= 600 -> FontWeight.Bold
+            else -> fontWeight
+        }
+    )
     base.copy(
         displayLarge = base.displayLarge.sized(28),
         displayLargeEmphasized = base.displayLargeEmphasized.sized(28),

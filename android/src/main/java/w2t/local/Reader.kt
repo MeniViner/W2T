@@ -961,7 +961,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                         if (pinStatus.incomplete) tr(R.string.reader_incomplete) else null,
                         if (pinStatus.total > 0) tr(R.string.reader_pin_progress, pinStatus.done, pinStatus.total) else null,
                         if (pinStatus.neededBytes > 0) tr(R.string.reader_space,
-                            android.text.format.Formatter.formatShortFileSize(c, pinStatus.neededBytes)) else null
+                            archiveSize(c, pinStatus.neededBytes)) else null
                     ).joinToString(" · ").takeIf { it.isNotEmpty() }
                     SettingsClickRow(tr(when {
                         pinning -> R.string.share_pause

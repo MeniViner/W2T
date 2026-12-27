@@ -1,7 +1,6 @@
 package w2t.local
 
 import android.content.Context
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -47,7 +46,7 @@ internal fun StorageControls(vm: ChatSession) {
     var failed by remember(drive) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    fun size(bytes: Long) = Formatter.formatShortFileSize(app, bytes)
+    fun size(bytes: Long) = archiveSize(app, bytes)
     fun action(block: suspend () -> Unit) {
         if (busy) return
         busy = true

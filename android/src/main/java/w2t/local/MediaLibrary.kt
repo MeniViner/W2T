@@ -1,8 +1,8 @@
 package w2t.local
 
+import com.drdisagree.teledrive.presentation.components.EmptyState
 import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
 import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -48,7 +48,7 @@ import w2t.cloud.*
 
 private fun isolate(value: String) = "\u2068$value\u2069"
 private fun sizeText(context: android.content.Context, bytes: Long) =
-    "\u2066" + Formatter.formatShortFileSize(context,bytes) + "\u2069"
+    archiveSize(context, bytes)
 
 private val groups = listOf(R.string.f_all,R.string.f_pictures,R.string.f_videos,R.string.f_sound,R.string.f_docs,
     R.string.f_gallery, R.string.w_voice, R.string.f_stickers, R.string.f_gifs, R.string.f_other)
@@ -429,7 +429,7 @@ internal fun MediaLibrary(
             }
         })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal=16.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)) {
             if (searching) com.drdisagree.teledrive.presentation.search.DriveSearchField(
                 query,{query=it},tr(R.string.f_search))
             if (error != 0) TextButton(onClick={error=0;reload++}) { Text(tr(error)+" · "+tr(R.string.chat_retry)) }
@@ -478,7 +478,10 @@ internal fun MediaLibrary(
                                 onClick = { vm.restoreFromTrash(record) }) { Text(tr(R.string.w_chat_restore)) }
                         })
                     }
-                    if (trashed.isEmpty()) item { Text(tr(R.string.f_empty), Modifier.padding(16.dp)) }
+                    if (trashed.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(Icons.Rounded.DeleteOutline, tr(R.string.f_empty),
+                            actionLabel = tr(R.string.w_back), onAction = ::back)
+                    }
                 } else if (atRoot) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (loading && data.rows.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -486,7 +489,8 @@ internal fun MediaLibrary(
                             Summary(data, drive != null)
                             FileDestination(tr(R.string.f_all_files), Icons.Rounded.Collections) { allFiles = true }
                             FileDestination(tr(R.string.w_chat_trash), Icons.Rounded.DeleteOutline) { trash = true }
-                            if (records.isEmpty() && available.isEmpty()) Text(tr(R.string.f_empty), Modifier.padding(16.dp))
+                            if (records.isEmpty() && available.isEmpty())
+                                EmptyState(Icons.Rounded.FolderOpen, tr(R.string.f_empty))
                             if (records.isNotEmpty()) {
                                 Text(tr(R.string.st_chats), style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
@@ -556,14 +560,28 @@ internal fun MediaLibrary(
                     }
                     if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth().padding(vertical=24.dp),contentAlignment=Alignment.Center) {
-                            if (loading) CircularProgressIndicator()
-                            else Text(tr(if (query.isBlank() && group==Group.ALL && location==Location.ALL && protection==FileProtection.ALL)
-                                R.string.f_empty else R.string.f_no_results),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            else {
+                                val filtered = query.isNotBlank() || group != Group.ALL ||
+                                    location != Location.ALL || protection != FileProtection.ALL
+                                EmptyState(
+                                    Icons.Rounded.FolderOpen, tr(if (filtered) R.string.f_no_results else R.string.f_empty),
+                                    actionLabel = tr(if (filtered) R.string.v5_reset else R.string.w_back),
+                                    onAction = {
+                                        if (!filtered) back() else {
+                                            query = ""
+                                            group = Group.ALL
+                                            location = Location.ALL
+                                            protection = FileProtection.ALL
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                     sections.forEach { section ->
                         if (gallery) item(key = "day/${section.date}", span = { GridItemSpan(maxLineSpan) }) {
-                            DayHeaderRow(section.date?.format(formatter) ?: tr(R.string.rc_files_undated))
+                            DayHeaderRow(section.date?.format(formatter)?.let(::ltrValue) ?: tr(R.string.rc_files_undated))
                         }
                         items(section.rows, key = { it.id }) { row ->
                             val label = if (row.group == Group.VOICE) tr(R.string.w_voice) else row.name
@@ -587,7 +605,7 @@ internal fun MediaLibrary(
                             } else {
                                 val subtitle = listOfNotNull(row.source.takeIf { it.isNotBlank() }?.let(::isolate),
                                     if (row.bytes > 0L) sizeText(context, row.bytes) else "—",
-                                    row.originalDay()?.format(formatter)?.let(::isolate)).joinToString(" · ")
+                                    row.originalDay()?.format(formatter)?.let(::ltrValue)).joinToString(" · ")
                                 ListItem(
                                     modifier = Modifier.semantics { chosen = marked }
                                         .combinedClickable(onClick = { open(row) }, onLongClick = { toggle(row) }),
@@ -597,7 +615,7 @@ internal fun MediaLibrary(
                                         else GalleryCover(row, cloud, Modifier.size(48.dp), transitionScope,
                                             displayedPhoto == row.id, showDuration = false)
                                     },
-                                    headlineContent={Text(label,maxLines=1,overflow=TextOverflow.Ellipsis)},
+                                    headlineContent={Text(label,maxLines=1,overflow=TextOverflow.MiddleEllipsis)},
                                     supportingContent={Text(subtitle,maxLines=1,overflow=TextOverflow.Ellipsis)},
                                     trailingContent={
                                         Row(verticalAlignment=Alignment.CenterVertically) {

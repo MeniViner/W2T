@@ -205,7 +205,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         )
     }) { padding ->
         Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
             .then(if (snap == null && !history) Modifier.padding(horizontal = 16.dp) else Modifier)
             .padding(bottom = LocalBottomBarInset.current)) {
             if (failed) {
@@ -224,7 +224,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(tr(R.string.st_import), style = MaterialTheme.typography.titleMedium)
                                 Text(tr(R.string.w_progress) + if (vm.progress > 0) " · " +
-                                    android.text.format.Formatter.formatShortFileSize(vm.app, vm.progress) else "",
+                                    archiveSize(vm.app, vm.progress) else "",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = { vm.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
@@ -242,8 +242,9 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     Button(onClick = { Exports.job?.cancel() }) { Text(tr(R.string.w_cancel)) }
                     LaunchedEffect(Unit) { history = true }
                 }
-                vm.busy && snap == null && !vm.importing || !vm.libraryLoaded -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center) {
-                    CircularProgressIndicator()
+                vm.busy && snap == null && !vm.importing || !vm.libraryLoaded -> Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                    Text(tr(R.string.w_progress), style = MaterialTheme.typography.titleMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
                 history -> History { history = false }
                 snap != null -> key(snap.dir) {
@@ -362,7 +363,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                                 val last = r.meta.optLong("last")
                                 Text(if (last > 0 && last != r.created) DateFormat.getDateInstance(DateFormat.SHORT).apply {
                                     timeZone = java.util.TimeZone.getTimeZone(r.zone())
-                                }.format(Date(last)) else tr(R.string.chat_date_fallback),
+                                }.format(Date(last)).let(::ltrValue) else tr(R.string.chat_date_fallback),
                                     style=MaterialTheme.typography.labelSmall)
                                 ChatStatusAction(vm, r) { detail = r.conversationId }
                             }

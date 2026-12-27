@@ -33,7 +33,7 @@ fun TeleDriveTheme(
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
-        typography = TeleDriveTypography,
+        typography = archiveTypography(),
         shapes = TeleDriveShapes,
         content = content
     )

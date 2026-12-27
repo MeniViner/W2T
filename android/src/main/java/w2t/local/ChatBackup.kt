@@ -106,7 +106,8 @@ internal fun ChatBackupDialog(vm: ChatSession, record: Record, dismiss: () -> Un
     val id = record.conversationId
     val state = stateOfBackup(vm, id)
     val action = backupRemedy(state, cloud.bound != null, cloud.waitingForNetwork)
-    val detail by produceState<Result<Coverage>?>(null, record, vm.statusRevision, cloud.revision) {
+    var reload by remember(record) { mutableIntStateOf(0) }
+    val detail by produceState<Result<Coverage>?>(null, record, vm.statusRevision, cloud.revision, reload) {
         value = null
         value = try {
             withContext(Dispatchers.IO) {
@@ -138,7 +139,7 @@ internal fun ChatBackupDialog(vm: ChatSession, record: Record, dismiss: () -> Un
                 val summary = detail?.getOrNull()
                 when {
                     detail == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    summary == null -> Text(tr(R.string.w_problem))
+                    summary == null -> ArchiveError(tr(R.string.w_problem), tr(R.string.chat_retry)) { reload++ }
                     else -> {
                         val synced = Library.googleReceipt(vm.app.getSharedPreferences("media-sync", 0), id) != null
                         statusRow(Icons.Rounded.ChatBubbleOutline, tr(R.string.w_messages) + " · " + summary.messages)
@@ -147,13 +148,16 @@ internal fun ChatBackupDialog(vm: ChatSession, record: Record, dismiss: () -> Un
                         statusRow(Icons.Rounded.FolderOpen, tr(R.string.cp_files, summary.files))
                         if (state == R.string.backup_ready && summary.objects > 0)
                             statusRow(Icons.Rounded.Verified, tr(R.string.f_cloud_verified, summary.objects))
-                        if (cloud.currentUpload == id && cloud.totalCount > 0)
+                        if (cloud.currentUpload == id && cloud.totalCount > 0) {
+                            val fraction = cloud.verifiedCount.toFloat() / cloud.totalCount
                             Text(tr(R.string.backup_file_count, cloud.verifiedCount, cloud.totalCount))
+                            LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                        }
                         if (summary.omissions > 0) statusRow(Icons.Rounded.WarningAmber, tr(R.string.f_source_missing, summary.omissions))
-                        if (summary.unlinked > 0) Text(tr(R.string.f_unlinked, summary.unlinked))
-                        if (summary.ambiguous > 0) Text(tr(R.string.f_ambiguous, summary.ambiguous))
-                        if (summary.excluded > 0) Text(tr(R.string.f_excluded, summary.excluded))
-                        if (summary.unsupported > 0) Text(tr(R.string.f_unsupported, summary.unsupported))
+                        if (summary.unlinked > 0) statusRow(Icons.Rounded.Info, tr(R.string.f_unlinked, summary.unlinked))
+                        if (summary.ambiguous > 0) statusRow(Icons.Rounded.Info, tr(R.string.f_ambiguous, summary.ambiguous))
+                        if (summary.excluded > 0) statusRow(Icons.Rounded.Info, tr(R.string.f_excluded, summary.excluded))
+                        if (summary.unsupported > 0) statusRow(Icons.Rounded.Info, tr(R.string.f_unsupported, summary.unsupported))
                         if (summary.missingCount > 0) {
                             Text(tr(R.string.f_cloud_missing, summary.missingCount), color = MaterialTheme.colorScheme.error)
                             if (summary.missingNames.isNotEmpty()) Text(summary.missingNames.joinToString("\n", limit = 8) { "\u2068$it\u2069" })
@@ -162,24 +166,21 @@ internal fun ChatBackupDialog(vm: ChatSession, record: Record, dismiss: () -> Un
                 }
             }
         },
-        dismissButton = {
-            if (action != BackupRemedy.NONE) TextButton(onClick = dismiss) { Text(tr(R.string.w_done)) }
-        },
         confirmButton = {
-            val label = when (action) {
-                BackupRemedy.ACCOUNT -> R.string.f_account
-                BackupRemedy.NONE -> R.string.w_done
-                else -> R.string.chat_retry
-            }
-            TextButton(onClick = {
-                dismiss()
-                when (action) {
-                    BackupRemedy.NONE -> Unit
-                    BackupRemedy.ACCOUNT -> account()
-                    BackupRemedy.RETRY_CHAT -> vm.retry(record)
-                    BackupRemedy.RECHECK_ARCHIVE -> cloud.retryMedia()
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (action != BackupRemedy.NONE) OutlinedButton(onClick = {
+                    dismiss()
+                    when (action) {
+                        BackupRemedy.NONE -> Unit
+                        BackupRemedy.ACCOUNT -> account()
+                        BackupRemedy.RETRY_CHAT -> vm.retry(record)
+                        BackupRemedy.RECHECK_ARCHIVE -> cloud.retryMedia()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr(if (action == BackupRemedy.ACCOUNT) R.string.f_account else R.string.chat_retry))
                 }
-            }) { Text(tr(label)) }
+                Button(onClick = dismiss, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.w_done)) }
+            }
         }
     )
 }
