@@ -119,10 +119,10 @@ internal fun AttachmentTile(file: File, modifier: Modifier, select: (() -> Unit)
         color = if (kind == MediaKind.STICKER) Color.Transparent else colors.surfaceContainerHighest) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (failed) {
-                Icon(Icons.Rounded.BrokenImage, tr(R.string.w_attachment_failed), Modifier.size(32.dp), tint = colors.onSurfaceVariant)
+                Icon(Icons.Rounded.BrokenImage, tr(R.string.w_attachment_failed), Modifier.size(24.dp), tint = colors.onSurfaceVariant)
             } else if (kind !in visualKinds || (!local && previewBytes == null)) {
                 Icon(if (local) iconFor(displayName) else Icons.Rounded.CloudDownload,
-                    description, Modifier.size(32.dp), tint = colors.onSurfaceVariant)
+                    description, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
             } else {
                 AsyncImage(
                     model = remember(file, context, local, previewBytes) {
@@ -135,7 +135,7 @@ internal fun AttachmentTile(file: File, modifier: Modifier, select: (() -> Unit)
                     modifier = Modifier.fillMaxSize()
                 )
                 if (kind == MediaKind.VIDEO) {
-                    Icon(Icons.Rounded.PlayArrow, tr(R.string.cloud_play), Modifier.size(32.dp)
+                    Icon(Icons.Rounded.PlayArrow, tr(R.string.cloud_play), Modifier.size(24.dp)
                         .background(colors.surface.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape)
                         .padding(4.dp), tint = colors.onSurface)
                 }
@@ -209,8 +209,8 @@ private data class ReaderMedia(
 
 @Composable
 private fun MissingAttachment(reason: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Rounded.BrokenImage, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Rounded.BrokenImage, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
         Text(tr(reason), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -661,8 +661,8 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
     // A single weighted Box owns the remaining vertical space. The FAB overlays
     // it instead of reserving its own row, so the list keeps full height.
     val showMatches = searching && query.isNotBlank() && selected.isEmpty()
-    val bottom = if (showMatches) 76.dp else 8.dp
-    Box(Modifier.weight(1f)) {
+    val bottom = if (showMatches) 80.dp else 8.dp
+    Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
         if (opening != null) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
         if (result == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
@@ -676,7 +676,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
             // Media grid view
             LazyVerticalGrid(
                 state = mediaState,
-                columns = GridCells.Adaptive(145.dp),
+                columns = GridCells.Adaptive(72.dp * 2),
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -692,7 +692,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                         onClick = { selected = if (checked) selected - i else selected + i },
                         modifier = Modifier
                             .semantics { chosen = checked }
-                            .border(if (checked) 2.dp else 0.dp, if (checked) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.large),
+                            .then(if (checked) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large) else Modifier),
                         shape = MaterialTheme.shapes.large,
                         color = when {
                             checked -> MaterialTheme.colorScheme.primaryContainer
@@ -700,12 +700,12 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                             else -> MaterialTheme.colorScheme.surfaceContainer
                         }
                     ) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (file != null) {
                                 val toggle = { selected = if (checked) selected - i else selected + i }
                                 val index = s.links.linked.getValue(i)
                                 val shared = com.drdisagree.teledrive.presentation.LocalSharedMedia.current
-                                val tile = Modifier.fillMaxWidth().height(110.dp)
+                                val tile = Modifier.fillMaxWidth().aspectRatio(1f)
                                 val animated = if (shared != null && mediaKind(s.exportName(index)) == MediaKind.PHOTO) with(shared) {
                                     tile.sharedElementWithCallerManagedVisibility(rememberSharedContentState(mediaKey(index, i)),
                                         preview != index || previewRow != i)
@@ -728,7 +728,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                             if (message.epochMillis == null) Text(tr(R.string.w_undated), style = MaterialTheme.typography.labelSmall)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Checkbox(checked, null)
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(message.sender ?: tr(R.string.w_system), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -740,7 +740,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
         LazyColumn(
             Modifier.fillMaxSize(),
             state = messagesState,
-            verticalArrangement = Arrangement.spacedBy(2.dp), // Tight spacing - we handle group gaps
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(top = 8.dp, bottom = bottom)
         ) {
             itemsIndexed(visible, key = { _, row -> row }) { pos, i ->
@@ -792,7 +792,7 @@ internal fun ColumnScope.Reader(vm: ChatSession, s: Snapshot, initialRow: Int? =
                     mediaKind = index?.let { mediaKind(s.exportName(it)) },
                     searchMatch = if (searching) pos == matchPosition else i == (chosenRow ?: detailsReturn?.target),
                     content = {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             // Media content
                             if (file != null) {
                                 if (playing == i && selected.isEmpty() && resolved != null) {

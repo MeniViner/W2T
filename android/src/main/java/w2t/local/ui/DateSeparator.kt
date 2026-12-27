@@ -25,7 +25,7 @@ fun DateSeparator(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
+            .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -35,7 +35,7 @@ fun DateSeparator(
         ) {
             Text(
                 dateLabel,
-                modifier = Modifier.semantics { heading() }.padding(horizontal = 12.dp, vertical = 5.dp),
+                modifier = Modifier.semantics { heading() }.padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelLarge
             )
         }

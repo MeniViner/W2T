@@ -1,5 +1,7 @@
 package com.drdisagree.teledrive.presentation.settings
 
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,10 +16,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,10 +34,6 @@ import com.drdisagree.teledrive.presentation.components.LoadingState
 import com.drdisagree.teledrive.presentation.components.VerticalScrollbar
 import com.drdisagree.teledrive.presentation.components.glass.GlassScaffold
 import com.drdisagree.teledrive.presentation.components.glass.GlassSnackbarHost
-import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
-import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarTitle
-import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
-import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 import com.drdisagree.teledrive.presentation.platform.LocalDeleteConsentLauncher
 import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
 import com.drdisagree.teledrive.presentation.settings.sections.AccountSection
@@ -104,25 +100,21 @@ fun SettingsSectionScreen(
     }
 
     val scrollState = rememberScrollState()
-    val lifted by rememberToolbarLift(scrollState)
 
     GlassScaffold(
         snackbarHost = { GlassSnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                colors = liftedTopAppBarColors(lifted),
+            ArchiveTopBar(
                 title = {
-                    GlassToolbarTitle { Text(stringResource(section.titleRes)) }
+                    Text(stringResource(section.titleRes), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
-                    GlassToolbarItem {
-                        IconTooltip(label = stringResource(Res.string.common_back)) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(Res.string.common_back)
-                                )
-                            }
+                    IconTooltip(label = stringResource(Res.string.common_back)) {
+                        ArchiveNavigationButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.common_back)
+                            )
                         }
                     }
                 }
@@ -137,9 +129,10 @@ fun SettingsSectionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
                     .verticalScroll(scrollState)
             ) {
-                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
+                Spacer(Modifier.height(8.dp))
                 if (viewModel !is SettingsViewModel) {
                     SignedOutSection(section, state, viewModel)
                 } else when (section) {

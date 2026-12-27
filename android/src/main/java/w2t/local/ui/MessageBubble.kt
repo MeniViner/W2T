@@ -74,7 +74,10 @@ fun MessageBubble(
     }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().padding(top = if (groupPosition == GroupPosition.SINGLE || groupPosition == GroupPosition.FIRST) 5.dp else 0.dp),
+        modifier = modifier.fillMaxWidth().then(
+            if (groupPosition == GroupPosition.SINGLE || groupPosition == GroupPosition.FIRST)
+                Modifier.padding(top = 8.dp) else Modifier
+        ),
         contentAlignment = when {
             system -> Alignment.Center
             mine -> Alignment.CenterEnd
@@ -100,7 +103,7 @@ fun MessageBubble(
                 }
                 if (mine && (isSelected || searchMatch)) cue()
                 CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-                    Column(Modifier.widthIn(max = maxBubbleWidth), verticalArrangement = Arrangement.spacedBy(3.dp),
+                    Column(Modifier.widthIn(max = maxBubbleWidth), verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
                         if (showSenderName && !mine && !system) {
                             Text(senderName, style = MaterialTheme.typography.labelLarge, color = colors.primary)
@@ -124,12 +127,12 @@ fun MessageBubble(
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick,
                     onLongClickLabel = tr(if (isSelected) R.string.reader_deselect else R.string.reader_select))
                 .clip(bubbleShape)
-                .border(if (isSelected) 2.dp else 0.dp, if (isSelected) colors.primary else Color.Transparent, bubbleShape),
+                .then(if (isSelected) Modifier.border(4.dp, colors.primary, bubbleShape) else Modifier),
             color = containerColor,
             contentColor = contentColor,
             shape = bubbleShape
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Sender name (for incoming messages, only on first in group or after date change)
                 if (showSenderName && !mine && !system) {
                     Text(
@@ -162,20 +165,20 @@ fun MessageBubble(
  */
 private fun bubbleShapeForMine(position: GroupPosition): Shape = when (position) {
     GroupPosition.SINGLE -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 18.dp,
-        bottomStart = 18.dp, bottomEnd = 4.dp
+        topStart = 16.dp, topEnd = 16.dp,
+        bottomStart = 16.dp, bottomEnd = 8.dp
     )
     GroupPosition.FIRST -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 18.dp,
-        bottomStart = 18.dp, bottomEnd = 4.dp
+        topStart = 16.dp, topEnd = 16.dp,
+        bottomStart = 16.dp, bottomEnd = 8.dp
     )
     GroupPosition.MIDDLE -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 4.dp,
-        bottomStart = 18.dp, bottomEnd = 4.dp
+        topStart = 16.dp, topEnd = 8.dp,
+        bottomStart = 16.dp, bottomEnd = 8.dp
     )
     GroupPosition.LAST -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 4.dp,
-        bottomStart = 18.dp, bottomEnd = 4.dp
+        topStart = 16.dp, topEnd = 8.dp,
+        bottomStart = 16.dp, bottomEnd = 8.dp
     )
 }
 
@@ -185,20 +188,20 @@ private fun bubbleShapeForMine(position: GroupPosition): Shape = when (position)
  */
 private fun bubbleShapeForOther(position: GroupPosition): Shape = when (position) {
     GroupPosition.SINGLE -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 18.dp,
-        bottomStart = 4.dp, bottomEnd = 18.dp
+        topStart = 16.dp, topEnd = 16.dp,
+        bottomStart = 8.dp, bottomEnd = 16.dp
     )
     GroupPosition.FIRST -> RoundedCornerShape(
-        topStart = 18.dp, topEnd = 18.dp,
-        bottomStart = 4.dp, bottomEnd = 18.dp
+        topStart = 16.dp, topEnd = 16.dp,
+        bottomStart = 8.dp, bottomEnd = 16.dp
     )
     GroupPosition.MIDDLE -> RoundedCornerShape(
-        topStart = 4.dp, topEnd = 18.dp,
-        bottomStart = 4.dp, bottomEnd = 18.dp
+        topStart = 8.dp, topEnd = 16.dp,
+        bottomStart = 8.dp, bottomEnd = 16.dp
     )
     GroupPosition.LAST -> RoundedCornerShape(
-        topStart = 4.dp, topEnd = 18.dp,
-        bottomStart = 4.dp, bottomEnd = 18.dp
+        topStart = 8.dp, topEnd = 16.dp,
+        bottomStart = 8.dp, bottomEnd = 16.dp
     )
 }
 
@@ -249,7 +252,7 @@ fun MessageMediaContent(
                 }.getOrDefault(4f / 3f to null)
             }
         }
-        val tileModifier = Modifier.width(if (kind == MediaKind.STICKER) 136.dp else 244.dp).aspectRatio(dimensions.first)
+        val tileModifier = Modifier.fillMaxWidth(if (kind == MediaKind.STICKER) 0.5f else 1f).aspectRatio(dimensions.first)
         val animatedModifier = if (shared == null || kind == MediaKind.VIDEO) {
             Modifier.fillMaxSize()
         } else {
@@ -266,7 +269,7 @@ fun MessageMediaContent(
                 if (mediaTap(selecting) == MediaTap.TOGGLE_SELECTION) toggleSelection() else onOpen()
             }
             if (kind == MediaKind.PHOTO || kind == MediaKind.VIDEO) {
-                Row(Modifier.fillMaxSize().padding(6.dp),
+                Row(Modifier.fillMaxSize().padding(8.dp),
                     verticalAlignment = Alignment.Bottom) {
                     if (kind == MediaKind.VIDEO) {
                         (dimensions.second ?: videoDuration)?.takeIf { it > 0 }?.let {
@@ -291,12 +294,12 @@ fun MessageMediaContent(
             Icon(
                 if (kind in listOf(MediaKind.AUDIO, MediaKind.VOICE)) Icons.Rounded.PlayCircle else iconFor(displayName),
                 tr(if (kind in listOf(MediaKind.AUDIO, MediaKind.VOICE)) R.string.cloud_play else R.string.w_attachment_open),
-                Modifier.size(36.dp)
+                Modifier.size(48.dp)
             )
             Column {
                 Text(mediaLabel(displayName), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (!local) Icon(Icons.Rounded.CloudDownload, tr(R.string.common_download), Modifier.size(18.dp))
+                if (!local) Icon(Icons.Rounded.CloudDownload, tr(R.string.common_download), Modifier.size(16.dp))
                 if (bytes != null && kind == MediaKind.DOCUMENT) {
                     Text(displayName.substringAfterLast('.', "").uppercase() + " · " +
                         android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes),
@@ -311,7 +314,7 @@ fun MessageMediaContent(
 private fun MediaTime(label: String) {
     Text("\u2066$label\u2069", style = MaterialTheme.typography.labelMedium, color = Color.White,
         modifier = Modifier.background(Color.Black.copy(alpha = 0.72f), MaterialTheme.shapes.small)
-            .padding(horizontal = 6.dp, vertical = 2.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp))
 }
 
 private fun mediaAspect(width: Int, height: Int, rotated: Boolean): Float {

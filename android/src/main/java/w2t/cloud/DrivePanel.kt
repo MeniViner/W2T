@@ -132,9 +132,9 @@ private fun LegacyDrivePanel(session: CloudSession, refreshChats: () -> Unit) {
     val snapshot by session.index.files.collectAsStateWithLifecycle()
     val remote = snapshot.orEmpty()
     val running = tasks.firstOrNull { it.state == TransferState.RUNNING }
-    if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+    if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     if (running != null) LinearProgressIndicator(
-        progress = { running.progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+        progress = { running.progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
     )
     if (session.status != 0) {
         Text(tr(session.status), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodySmall)

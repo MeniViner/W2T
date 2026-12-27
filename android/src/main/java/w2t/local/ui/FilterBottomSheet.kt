@@ -193,7 +193,7 @@ fun FilterBottomSheet(
             }
             if (invalidRange) Text(stringResource(R.string.reader_range), color = MaterialTheme.colorScheme.error)
             else Text(visibleCount?.let { stringResource(R.string.cp_results, it) } ?: "…",
-                Modifier.padding(vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ update(ChatFilter(query = filter.query)) }, Modifier.weight(1f)) {

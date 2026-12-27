@@ -62,7 +62,7 @@ internal fun ChatStatusAction(vm: ChatSession, record: Record, show: () -> Unit)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     IconButton(onClick = show, modifier = Modifier.size(48.dp)) {
-        Icon(icon, tr(state), modifier = Modifier.size(20.dp), tint = color)
+        Icon(icon, tr(state), modifier = Modifier.size(16.dp), tint = color)
     }
 }
 

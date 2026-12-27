@@ -3,50 +3,42 @@ package com.drdisagree.teledrive.presentation.theme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 
-private const val SCALE = 0.9f
-
-private fun TextUnit.scaled(): TextUnit = if (isSpecified) this * SCALE else this
-
-private fun TextStyle.scaled(): TextStyle = copy(
-    fontSize = fontSize.scaled(),
-    lineHeight = lineHeight.scaled()
-)
+private fun TextStyle.sized(size: Int): TextStyle = copy(fontSize = size.sp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val TeleDriveTypography: Typography = Typography().let { base ->
     base.copy(
-        displayLarge = base.displayLarge.scaled(),
-        displayLargeEmphasized = base.displayLargeEmphasized.scaled(),
-        displayMedium = base.displayMedium.scaled(),
-        displayMediumEmphasized = base.displayMediumEmphasized.scaled(),
-        displaySmall = base.displaySmall.scaled(),
-        displaySmallEmphasized = base.displaySmallEmphasized.scaled(),
-        headlineLarge = base.headlineLarge.scaled(),
-        headlineLargeEmphasized = base.headlineLargeEmphasized.scaled(),
-        headlineMedium = base.headlineMedium.scaled(),
-        headlineMediumEmphasized = base.headlineMediumEmphasized.scaled(),
-        headlineSmall = base.headlineSmall.scaled(),
-        headlineSmallEmphasized = base.headlineSmallEmphasized.scaled(),
-        titleLarge = base.titleLarge.scaled(),
-        titleLargeEmphasized = base.titleLargeEmphasized.scaled(),
-        titleMedium = base.titleMedium.scaled(),
-        titleMediumEmphasized = base.titleMediumEmphasized.scaled(),
-        titleSmall = base.titleSmall.scaled(),
-        titleSmallEmphasized = base.titleSmallEmphasized.scaled(),
-        bodyLarge = base.bodyLarge.scaled(),
-        bodyLargeEmphasized = base.bodyLargeEmphasized.scaled(),
-        bodyMedium = base.bodyMedium.scaled(),
-        bodyMediumEmphasized = base.bodyMediumEmphasized.scaled(),
-        bodySmall = base.bodySmall.scaled(),
-        bodySmallEmphasized = base.bodySmallEmphasized.scaled(),
-        labelLarge = base.labelLarge.scaled(),
-        labelLargeEmphasized = base.labelLargeEmphasized.scaled(),
-        labelMedium = base.labelMedium.scaled(),
-        labelMediumEmphasized = base.labelMediumEmphasized.scaled(),
-        labelSmall = base.labelSmall.scaled(),
-        labelSmallEmphasized = base.labelSmallEmphasized.scaled()
+        displayLarge = base.displayLarge.sized(28),
+        displayLargeEmphasized = base.displayLargeEmphasized.sized(28),
+        displayMedium = base.displayMedium.sized(28),
+        displayMediumEmphasized = base.displayMediumEmphasized.sized(28),
+        displaySmall = base.displaySmall.sized(28),
+        displaySmallEmphasized = base.displaySmallEmphasized.sized(28),
+        headlineLarge = base.headlineLarge.sized(28),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.sized(28),
+        headlineMedium = base.headlineMedium.sized(28),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.sized(28),
+        headlineSmall = base.headlineSmall.sized(20),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.sized(20),
+        titleLarge = base.titleLarge.sized(20),
+        titleLargeEmphasized = base.titleLargeEmphasized.sized(20),
+        titleMedium = base.titleMedium.sized(16),
+        titleMediumEmphasized = base.titleMediumEmphasized.sized(16),
+        titleSmall = base.titleSmall.sized(14),
+        titleSmallEmphasized = base.titleSmallEmphasized.sized(14),
+        bodyLarge = base.bodyLarge.sized(16),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.sized(16),
+        bodyMedium = base.bodyMedium.sized(14),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.sized(14),
+        bodySmall = base.bodySmall.sized(12),
+        bodySmallEmphasized = base.bodySmallEmphasized.sized(12),
+        labelLarge = base.labelLarge.sized(14),
+        labelLargeEmphasized = base.labelLargeEmphasized.sized(14),
+        labelMedium = base.labelMedium.sized(12),
+        labelMediumEmphasized = base.labelMediumEmphasized.sized(12),
+        labelSmall = base.labelSmall.sized(12),
+        labelSmallEmphasized = base.labelSmallEmphasized.sized(12)
     )
 }

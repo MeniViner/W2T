@@ -235,7 +235,7 @@ internal fun PhotoSurface(
             if (zoom > 1f) {
                 Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = MaterialTheme.shapes.medium,
                     color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
-                    Text("${(zoom * 100).toInt()}%", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Text("${(zoom * 100).toInt()}%", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelMedium)
                 }
             }

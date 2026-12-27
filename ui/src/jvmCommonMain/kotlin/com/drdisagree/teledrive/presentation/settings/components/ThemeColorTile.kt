@@ -41,7 +41,7 @@ internal fun ThemeColorTile(
 ) {
     Column(
         modifier = Modifier
-            .width(76.dp)
+            .width(80.dp)
             .clip(RoundedCornerShape(16.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -49,13 +49,13 @@ internal fun ThemeColorTile(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(48.dp)
                 .border(
-                    width = 2.dp,
+                    width = 4.dp,
                     color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = CircleShape
                 )
-                .padding(5.dp),
+                .padding(4.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
@@ -67,7 +67,7 @@ internal fun ThemeColorTile(
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(24.dp)
                         .background(scheme.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -80,7 +80,7 @@ internal fun ThemeColorTile(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

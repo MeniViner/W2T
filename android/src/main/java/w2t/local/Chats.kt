@@ -1,5 +1,7 @@
 package w2t.local
 
+import com.drdisagree.teledrive.presentation.components.ArchiveNavigationButton
+import com.drdisagree.teledrive.presentation.components.ArchiveTopBar
 import w2t.account.ChatConnection
 import w2t.account.LocalChatConnection
 import w2t.account.LocalLoginOnline
@@ -10,7 +12,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.drdisagree.teledrive.presentation.search.DriveSearchField
-import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.*
@@ -22,7 +23,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.drdisagree.teledrive.presentation.components.ConfirmDialog
-import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarTitle
 import com.drdisagree.teledrive.presentation.components.glass.GlassScaffold
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -165,12 +165,10 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
     }
     GlassScaffold(topBar = {
         if (library && vm.searchOpen) {
-            TopAppBar(
+            ArchiveTopBar(
                 navigationIcon = {
-                    GlassToolbarItem {
-                        IconButton(onClick = vm::clearSearch) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
-                        }
+                    ArchiveNavigationButton(onClick = vm::clearSearch) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
                     }
                 },
                 title = {
@@ -179,14 +177,21 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     LaunchedEffect(Unit) { searchFocus.requestFocus() }
                 }
             )
-        } else if (library) TopAppBar(
-            title = { GlassToolbarTitle { Text(tr(if (showTrash) R.string.w_chat_trash else R.string.w_chats),
-                maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-            actions = {
-                if (showTrash || trash.isNotEmpty()) IconButton(onClick = { showTrash = !showTrash }) {
-                    Icon(if (showTrash) Icons.Rounded.Close else Icons.Rounded.DeleteOutline, tr(R.string.w_chat_trash))
+        } else if (snap == null && !history) ArchiveTopBar(
+            navigationIcon = {
+                if (showTrash) ArchiveNavigationButton(onClick = { showTrash = false }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
+                } else if (vm.choices.isNotEmpty()) ArchiveNavigationButton(onClick = { vm.cancelChoice() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.w_back))
                 }
-                if (!showTrash && visibleRecords.isNotEmpty()) {
+            },
+            title = { Text(tr(if (showTrash) R.string.w_chat_trash else R.string.w_chats),
+                maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            actions = {
+                if (library && !showTrash && trash.isNotEmpty()) IconButton(onClick = { showTrash = true }) {
+                    Icon(Icons.Rounded.DeleteOutline, tr(R.string.w_chat_trash))
+                }
+                if (library && !showTrash && visibleRecords.isNotEmpty()) {
                     if (accountAction != null) IconButton(onClick = openAccount) {
                         Icon(Icons.Rounded.AccountCircle, tr(accountAction))
                     }
@@ -196,7 +201,8 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
     }) { padding ->
         Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-            .padding(horizontal = 16.dp).padding(bottom = LocalBottomBarInset.current)) {
+            .then(if (snap == null && !history) Modifier.padding(horizontal = 16.dp) else Modifier)
+            .padding(bottom = LocalBottomBarInset.current)) {
             if (failed) {
                 Text(tr(R.string.w_partial), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { Exports.failed.value = false }) { Text(tr(R.string.w_done)) }
@@ -207,10 +213,10 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
             }
             if (vm.busy && vm.importing) {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Icon(Icons.Rounded.FileOpen, null)
-                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(tr(R.string.st_import), style = MaterialTheme.typography.titleMedium)
                                 Text(tr(R.string.w_progress) + if (vm.progress > 0) " · " +
                                     android.text.format.Formatter.formatShortFileSize(vm.app, vm.progress) else "",
@@ -237,7 +243,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                 history -> History { history = false }
                 snap != null -> key(snap.dir) {
                     com.drdisagree.teledrive.presentation.SlidePage({ vm.close(false) }, slide = false) {
-                        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 14.dp)) {
+                        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                             Reader(vm, snap, initialRow = vm.searchAnchor)
                         }
                     }
@@ -246,7 +252,6 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     BackHandler { vm.cancelChoice() }
                     Column(Modifier.verticalScroll(rememberScrollState()).imePadding(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = { vm.cancelChoice() }) { Text(tr(R.string.w_cancel)) }
                         if (vm.choices.isNotEmpty()) {
                             Text(tr(R.string.w_select))
                             vm.choices.forEachIndexed { i,path ->
@@ -255,7 +260,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                         }
                     }
                 }
-                showTrash -> LazyColumn {
+                showTrash -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(trash, key = { it.conversationId }) { record ->
                         val expiry = vm.library.trashExpiresAt(record.conversationId)
                         val restorable = vm.library.canRestore(record)
@@ -277,13 +282,14 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     onImport = { chooseSource = true }, openAccount = openAccount,
                     google = cloud.google
                 )
-                else -> LazyColumn(state = conversationList, contentPadding = PaddingValues(bottom = 104.dp)) {
+                else -> LazyColumn(state = conversationList, verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 80.dp + 24.dp)) {
                     item {
                         Column {
                             if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.Search, null)
                                     Spacer(Modifier.width(12.dp))
                                     Text(tr(R.string.cp_library_search))
@@ -295,7 +301,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                                     modifier = Modifier.weight(1f).padding(12.dp))
                                 FilledTonalButton({ options = true }) {
                                     Icon(Icons.Rounded.Tune, null)
-                                    Spacer(Modifier.width(6.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(tr(R.string.w_filters_sort))
                                 }
                             }
@@ -337,7 +343,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                                         maxLines=1,overflow=TextOverflow.Ellipsis)
                                     if (uploading && cloud.totalCount > 0) LinearProgressIndicator(
                                         progress = { cloud.verifiedCount.toFloat()/cloud.totalCount.coerceAtLeast(1) },
-                                        modifier = Modifier.fillMaxWidth().padding(top=6.dp))
+                                        modifier = Modifier.fillMaxWidth().padding(top=8.dp))
                                 }
                             },
                             trailingContent = {
@@ -358,7 +364,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         if (library && !showTrash && visibleRecords.isNotEmpty() && !vm.searchOpen) {
             ExtendedFloatingActionButton(onClick = { chooseSource = true },
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
-                    .padding(bottom = LocalBottomBarInset.current + 32.dp, end = 16.dp),
+                    .padding(bottom = LocalBottomBarInset.current + 24.dp, end = 16.dp),
                 icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(tr(R.string.v5_import)) })
         }
         }
@@ -453,22 +459,22 @@ private fun ComparisonColumn(
     heading: String, title: String, participants: List<String>,
     range: String, messages: Int, media: Int, modifier: Modifier = Modifier
 ) {
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large).padding(10.dp)) {
+    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large).padding(12.dp)) {
         Text(heading, style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
         Text(isolateText(title), style = MaterialTheme.typography.titleMedium, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(tr(R.string.identity_participants), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
         Text(isolateText(participants.joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
         Text(tr(R.string.identity_dates), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
         Text(range, style = MaterialTheme.typography.bodyMedium)
-        Text(modifier = Modifier.padding(top = 10.dp),
+        Text(modifier = Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
             text = isolateText(tr(R.string.w_messages) + " · " + messages))
         Text(tr(R.string.cp_files, media), style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 2.dp))
+            modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -500,7 +506,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                         val chosen = candidate.record.conversationId == selected?.record?.conversationId
                         Surface(
                             onClick = { selectedId = candidate.record.conversationId },
-                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             shape = MaterialTheme.shapes.large,
                             color = if (chosen) MaterialTheme.colorScheme.secondaryContainer
                                 else MaterialTheme.colorScheme.surfaceContainerLow
@@ -508,7 +514,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                             Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 if (chosen) Icon(Icons.Rounded.CheckCircle, null,
                                     tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text(candidate.record.title, style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -522,7 +528,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                     }
                 }
                 selected?.let { candidate ->
-                    HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ComparisonColumn(
                             heading = tr(R.string.identity_existing),
@@ -551,7 +557,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                     if (alignment != null) {
                         Text(tr(R.string.identity_overlap, alignment.overlap),
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(top = 14.dp))
+                            modifier = Modifier.padding(top = 12.dp))
                         if (alignment.incomingOnly > 0) Text(tr(R.string.identity_additions, alignment.incomingOnly),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -559,7 +565,7 @@ private fun IdentityComparison(vm: ChatSession, review: ReviewState) {
                         Text(tr(R.string.identity_unreliable),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 14.dp))
+                            modifier = Modifier.padding(top = 12.dp))
                     }
                 }
                 TextButton(
