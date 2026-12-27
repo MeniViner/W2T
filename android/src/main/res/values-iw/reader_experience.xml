@@ -1,7 +1,7 @@
 <resources>
     <string name="reader_read_only">שיחה לקריאה בלבד</string>
     <string name="reader_details_target">פרטי השיחה %1$s</string>
-    <string name="reader_apply">החלה</string>
+    <string name="reader_apply">החל</string>
     <string name="reader_missing_row">ההודעה כבר לא זמינה</string>
     <string name="reader_return_details">חזרה לפרטי השיחה</string>
     <string name="reader_no_date">אין הודעות ביום הזה בתצוגה הנוכחית</string>

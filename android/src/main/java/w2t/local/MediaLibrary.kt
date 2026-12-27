@@ -388,38 +388,29 @@ internal fun MediaLibrary(
                                 Ordering.entries.filterNot {
                                     atRoot && it == Ordering.TYPE || gallery && it !in listOf(Ordering.NEWEST, Ordering.OLDEST)
                                 }.forEach { option ->
-                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Sort, null) }, text = { Text(tr(orders[option.ordinal])) }, onClick = { draftOrder = option },
-                                        trailingIcon = { if (option == draftOrder) Icon(Icons.Rounded.Check, null) })
+                                    FilterRadio(tr(orders[option.ordinal]), option == draftOrder) { draftOrder = option }
                                 }
                                 HorizontalDivider()
                                 if (folderId == null && close == null && records.isNotEmpty() && selected.isEmpty()) {
                                     DropdownMenuItem(text = { Text(tr(R.string.rc_files_chat)) },
                                         onClick = { pickFolder = !pickFolder }, leadingIcon = { Icon(Icons.Rounded.Folder, null) })
                                     if (pickFolder) {
-                                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) }, text = { Text(tr(R.string.f_all_files)) }, onClick = { draftFolder = null })
+                                        FilterRadio(tr(R.string.f_all_files), draftFolder == null) { draftFolder = null }
                                         sortedRecords.forEach { record ->
-                                            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Folder, null) }, text = { Text(record.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                                onClick = { draftFolder = record.conversationId },
-                                                trailingIcon = { if (draftFolder == record.conversationId) Icon(Icons.Rounded.Check, null) })
+                                            FilterRadio(record.title, draftFolder == record.conversationId) { draftFolder = record.conversationId }
                                         }
                                     }
                                 }
                                 if (!gallery) Group.entries.filter { it != Group.GALLERY }.forEach { type ->
-                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Category, null) }, text = { Text(tr(groups[type.ordinal])) }, onClick = { draftGroup = type },
-                                        trailingIcon = { if (type == draftGroup) Icon(Icons.Rounded.Check, null) })
+                                    FilterRadio(tr(groups[type.ordinal]), type == draftGroup) { draftGroup = type }
                                 }
                                 HorizontalDivider()
                                 Location.entries.filterNot { it == Location.SECURE }.forEach { option ->
-                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Cloud, null) }, text={Text(tr(locations[option.ordinal]))},onClick={draftLocation=option},
-                                        enabled=option==Location.ALL || data.remote!=null,
-                                        trailingIcon={if (option == draftLocation) Icon(Icons.Rounded.Check,null)})
+                                    FilterRadio(tr(locations[option.ordinal]), option == draftLocation, option == Location.ALL || data.remote != null) { draftLocation = option }
                                 }
                                 HorizontalDivider()
                                 FileProtection.entries.forEach { option ->
-                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Lock, null) }, text = { Text(tr(protectionNames[option.ordinal])) },
-                                        enabled = option == FileProtection.ALL || data.remote != null,
-                                        onClick = { draftProtection = option },
-                                        trailingIcon = { if (option == draftProtection) Icon(Icons.Rounded.Check, null) })
+                                    FilterRadio(tr(protectionNames[option.ordinal]), option == draftProtection, option == FileProtection.ALL || data.remote != null) { draftProtection = option }
                                 }
                                 HorizontalDivider()
                                 DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) }, text = { Text(tr(R.string.w_folder_open)) }, onClick = {

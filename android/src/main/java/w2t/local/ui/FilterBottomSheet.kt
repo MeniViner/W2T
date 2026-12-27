@@ -119,12 +119,10 @@ fun FilterBottomSheet(
                             GlassDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                                 ChatSort.entries.forEach { order ->
                                     val active = filter.sort == order
-                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Sort, null) },
-                                        text = { Text(stringResource(sortLabel(order))) },
-                                        modifier = Modifier.semantics { selected = active },
-                                        trailingIcon = if (active) { { Icon(Icons.Rounded.Check, null) } } else null,
-                                        onClick = { expanded = false; update(filter.copy(sort = order)) }
-                                    )
+                                    w2t.local.FilterRadio(stringResource(sortLabel(order)), active) {
+                                        expanded = false
+                                        update(filter.copy(sort = order))
+                                    }
                                 }
                             }
                         }

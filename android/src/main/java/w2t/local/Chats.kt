@@ -17,6 +17,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -151,12 +154,14 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         var pending by remember { mutableStateOf(pendingOnly) }
         GlassModalBottomSheet({ options = false }) {
             Text(tr(R.string.w_filters_sort), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Schedule, null) }, text = { Text(tr(R.string.f_newest)) }, onClick = { name = false },
-                trailingIcon = { if (!name) Icon(Icons.Rounded.Check, null) })
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.SortByAlpha, null) }, text = { Text(tr(R.string.f_name)) }, onClick = { name = true },
-                trailingIcon = { if (name) Icon(Icons.Rounded.Check, null) })
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.CloudOff, null) }, text = { Text(tr(R.string.w_pending_only)) }, onClick = { pending = !pending },
-                trailingIcon = { if (pending) Icon(Icons.Rounded.Check, null) })
+            FilterRadio(tr(R.string.f_newest), !name) { name = false }
+            FilterRadio(tr(R.string.f_name), name) { name = true }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(pending, role = Role.Checkbox) { pending = it }.padding(horizontal = 16.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(pending, onCheckedChange = null)
+                Text(tr(R.string.w_pending_only), Modifier.padding(start = 8.dp))
+            }
             FilterButtons({ name = false; pending = false }) {
                 tick(byName != name || pendingOnly != pending)
                 byName = name; pendingOnly = pending; options = false
@@ -368,7 +373,7 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
         }
         if (library && !showTrash && visibleRecords.isNotEmpty() && !vm.searchOpen) {
             ExtendedFloatingActionButton(onClick = { chooseSource = true },
-                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding()
                     .padding(bottom = LocalBottomBarInset.current + 24.dp, end = 16.dp),
                 icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(tr(R.string.v5_import)) })
         }
@@ -587,5 +592,16 @@ internal fun FilterButtons(reset: () -> Unit, apply: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(reset) { Text(tr(R.string.v5_reset)) }
         Button(apply) { Text(tr(R.string.v5_apply)) }
+    }
+}
+
+@Composable
+internal fun FilterRadio(label: String, active: Boolean, enabled: Boolean = true, choose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .selectable(active, enabled = enabled, role = Role.RadioButton, onClick = choose)
+        .padding(horizontal = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        RadioButton(active, onClick = null, enabled = enabled)
+        Text(label, Modifier.padding(start = 8.dp),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
