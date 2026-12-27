@@ -192,8 +192,10 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                     }
                 },
                 title = {
-                    DriveSearchField(query, { vm.query = it }, tr(R.string.cp_library_search),
-                        Modifier.focusRequester(searchFocus))
+                    SearchWithFilter({ options = true }) {
+                        DriveSearchField(query, { vm.query = it }, tr(R.string.cp_library_search),
+                            Modifier.weight(1f).focusRequester(searchFocus))
+                    }
                     LaunchedEffect(Unit) { searchFocus.requestFocus() }
                 }
             )
@@ -318,24 +320,21 @@ internal fun Chats(vm: ChatSession, cloud: w2t.cloud.CloudSession) {
                         item {
                             Column {
                                 if (releaseUpdates && !vm.searchOpen) UpdatePermissionRow(suggestion = true)
-                                if (!vm.searchOpen) Surface(onClick = { vm.searchOpen = true },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                    Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.Search, null)
-                                        Spacer(Modifier.width(12.dp))
-                                        Text(tr(R.string.cp_library_search))
+                                if (!vm.searchOpen) SearchWithFilter({ options = true }) {
+                                    Surface(onClick = { vm.searchOpen = true },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Search, null)
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(tr(R.string.cp_library_search))
+                                        }
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(androidx.compose.ui.res.pluralStringResource(R.plurals.v5_results, shown.size, shown.size) + if (pendingOnly) " · " + tr(R.string.w_pending_only) else "",
                                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f).padding(12.dp))
-                                    FilledTonalButton({ options = true }) {
-                                        Icon(Icons.Rounded.Tune, null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(tr(R.string.w_filters_sort))
-                                    }
                                 }
                             }
                         }
@@ -644,5 +643,19 @@ internal fun FilterRadio(label: String, active: Boolean, enabled: Boolean = true
         RadioButton(active, onClick = null, enabled = enabled)
         Text(label, Modifier.padding(start = 8.dp),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@Composable
+private fun SearchWithFilter(openFilters: () -> Unit, search: @Composable RowScope.() -> Unit) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        if (rtl) search()
+        IconButton(onClick = openFilters) {
+            Icon(Icons.Rounded.Tune, tr(R.string.w_filters_sort))
+        }
+        if (!rtl) search()
     }
 }

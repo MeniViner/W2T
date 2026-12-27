@@ -74,9 +74,26 @@ private fun <T> fetch(url: String, read: (java.io.InputStream) -> T): T {
     } finally { connection.disconnect() }
 }
 
+private val installerName = Regex("""update--?[0-9]+[.]apk""")
+
+// Retain a recent installer across activity restarts while Android may still be reading it.
+internal fun pruneInstallers(directory: File, before: Long) {
+    directory.listFiles()?.forEach { file ->
+        if (installerName.matches(file.name) && file.isFile && file.lastModified() < before) file.delete()
+    }
+}
+
+internal fun Context.pruneOldUpdates() {
+    val installedAt = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+    val yesterday = System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(1)
+    pruneInstallers(File(cacheDir, "updates"), maxOf(installedAt, yesterday))
+}
+
 private suspend fun download(context: Context, update: Update): File {
     val job = currentCoroutineContext()
-    val file = File.createTempFile("update-", ".apk", File(context.cacheDir, "updates").apply { mkdirs() })
+    val directory = File(context.cacheDir, "updates").apply { mkdirs() }
+    pruneInstallers(directory, Long.MAX_VALUE)
+    val file = File.createTempFile("update-", ".apk", directory)
     try {
         val hash = MessageDigest.getInstance("SHA-256")
         fetch(update.url) { input ->
@@ -204,11 +221,19 @@ internal fun UpdatePrompt(updates: UpdateAlerts) {
                             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                 Uri.parse("package:" + context.packageName)))
                         } else {
-                            val file = withContext(Dispatchers.IO) { download(context, update) }
-                            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-                            context.startActivity(Intent(Intent.ACTION_VIEW)
-                                .setDataAndType(uri, "application/vnd.android.package-archive")
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            var pending: File? = null
+                            try {
+                                val file = withContext(Dispatchers.IO) {
+                                    download(context, update).also { pending = it }
+                                }
+                                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                context.startActivity(Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                pending = null
+                            } finally {
+                                pending?.delete()
+                            }
                             updates.dismiss(update)
                         }
                     } catch (e: CancellationException) { throw e }

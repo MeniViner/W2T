@@ -27,6 +27,29 @@ class UpdateAlertsTest {
         prefs.edit().clear().commit()
     }
 
+    @Test fun installerIsShareableAndCleanupIsScoped() {
+        val directory = java.io.File(app.cacheDir, "updates").apply { mkdirs() }
+        val old = java.io.File.createTempFile("update-", ".apk", directory)
+        val current = java.io.File.createTempFile("update-", ".apk", directory)
+        val unrelated = java.io.File.createTempFile("other-", ".apk", directory)
+        try {
+            current.writeText("synthetic")
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", current)
+            assertEquals("synthetic", app.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() })
+            assertTrue(old.setLastModified(1000L))
+            assertTrue(unrelated.setLastModified(1000L))
+            app.pruneOldUpdates()
+            assertFalse(old.exists())
+            assertTrue(current.exists())
+            assertTrue(unrelated.exists())
+            pruneInstallers(directory, Long.MAX_VALUE)
+            assertFalse(current.exists())
+            assertTrue(unrelated.exists())
+        } finally {
+            listOf(old, current, unrelated).forEach { it.delete() }
+        }
+    }
+
     @Test fun inAppAndSystemAlertsHaveIndependentDelivery() {
         val enabled = app.updateNotificationsEnabled()
         var requests = 0

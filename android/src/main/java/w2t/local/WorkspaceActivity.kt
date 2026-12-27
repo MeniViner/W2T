@@ -65,6 +65,7 @@ class WorkspaceActivity : FragmentActivity() {
         if (releaseUpdates) {
             val alerts = (application as OfflineApplication).updates
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { applicationContext.pruneOldUpdates() }
                 runCatching { alerts.schedule() }
                 alerts.check()
             }

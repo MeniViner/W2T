@@ -48,6 +48,16 @@ class ChatTypesRouteTest {
         try {
             ui.runOnIdle { vm.refresh() }
             waitFor(hasText(personal.title))
+            val label = ui.activity.getString(R.string.w_filters_sort)
+            ui.onNodeWithText(label).assertDoesNotExist()
+            val filter = ui.onNodeWithContentDescription(label).assertIsDisplayed()
+            val search = ui.onNodeWithText(ui.activity.getString(R.string.cp_library_search))
+            val bounds = filter.fetchSemanticsNode().boundsInRoot
+            val field = search.fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.right <= field.left && bounds.center.y in field.top..field.bottom)
+            filter.performClick()
+            waitFor(hasText(label))
+            click(ui.activity.getString(R.string.v5_apply))
             ui.onNodeWithText(group.title).assertDoesNotExist()
             click(ui.activity.getString(R.string.chat_groups_tab, 1))
             waitFor(hasText(group.title))
